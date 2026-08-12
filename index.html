@@ -8,6 +8,14 @@
 </head>
 <body>
 
+<div id="bg-decor">
+  <div class="glow glow-1"></div>
+  <div class="glow glow-2"></div>
+  <div class="glow glow-3"></div>
+  <div class="grid-overlay"></div>
+</div>
+<div id="meltdown-flash"></div>
+
 <header id="topbar">
   <div id="brand"><span id="brand-dot"></span>KINETIK-KERN</div>
   <div id="topbar-resources">
@@ -30,17 +38,28 @@
 
   <section class="view active" id="view-home">
     <div id="combo-badge">Kombo <span id="combo-value">0</span></div>
+
     <div id="core-wrap">
       <div id="core">
         <div id="core-ring-a" class="core-ring"></div>
         <div id="core-ring-b" class="core-ring"></div>
+        <div id="core-ring-c" class="core-ring"></div>
         <div id="core-inner">
           <span id="core-joule-value">0</span>
           <span id="core-sub">JOULE</span>
         </div>
       </div>
     </div>
+
     <div id="crit-badge">Krit-Chance <span id="crit-value">0%</span></div>
+
+    <div id="instability-gauge">
+      <div class="gauge-label"><span>Kern-Instabilität</span><span id="instability-value">0%</span></div>
+      <div class="gauge-track"><div id="instability-fill"></div></div>
+    </div>
+
+    <div id="abilities-row"></div>
+
     <div id="home-stats">
       <div class="stat"><span class="stat-value" id="stat-jps">0</span><span class="stat-label">J / Sek</span></div>
       <div class="stat"><span class="stat-value" id="stat-fps">0</span><span class="stat-label">FP / Sek</span></div>
@@ -72,6 +91,12 @@
       <span class="arm-label label-b">AUTOMATION</span>
       <span class="arm-label label-c">CHANCE / QUANTEN</span>
     </div>
+
+    <div id="island-panel">
+      <h3>Zweite Insel — Permanente Relikte</h3>
+      <div id="island-nodes"></div>
+    </div>
+
     <div id="skill-detail">
       <p class="hint">Wähle einen Knoten, um Details zu sehen.</p>
     </div>
@@ -82,7 +107,7 @@
     <p class="hint">
       Ein Kollaps setzt Joule, Generatoren und die Pfade Manuell / Automation / Quanten zurück,
       gewährt aber Entropie basierend auf deiner insgesamt erzeugten Energie. Entropie schaltet
-      den permanenten Entropie-Pfad frei.
+      den permanenten Entropie-Pfad und die zweite Skilltree-Insel frei.
     </p>
     <div id="prestige-projection">
       Aktueller Kollaps-Ertrag: <strong id="prestige-gain">0</strong> Entropie

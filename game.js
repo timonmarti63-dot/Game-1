@@ -1,11 +1,11 @@
 (() => {
 "use strict";
 
-const SAVE_KEY = "kinetik-kern-save-v1";
+const SAVE_KEY = "kinetik-kern-save-v2";
 const TICK_MS = 100;
 const AB_BUFF_MS = 5000;
 const C3_BUFF_MS = 3000;
-const MAX_OFFLINE_MS = 12 * 60 * 60 * 1000;
+const BASE_OFFLINE_MS = 12 * 60 * 60 * 1000;
 
 const GENERATORS = [
   { id: "micro", name: "Mikro-Kondensator", desc: "Speichert kleine Energiemengen.", baseCost: 15, baseProd: 0.1 },
@@ -14,37 +14,59 @@ const GENERATORS = [
   { id: "fusion", name: "Fusionsring", desc: "Fusioniert Materie zu Energie.", baseCost: 12000, baseProd: 47 },
   { id: "quantum", name: "Quantenresonator", desc: "Nutzt Quantenfluktuationen.", baseCost: 130000, baseProd: 260 },
   { id: "singularity", name: "Singularitätskern", desc: "Bändigt eine Mikro-Singularität.", baseCost: 1.4e6, baseProd: 1400 },
+  { id: "antimatter", name: "Antimaterie-Injektor", desc: "Energie aus Materie-Antimaterie-Auslöschung.", baseCost: 1.6e7, baseProd: 8200 },
+  { id: "foldspace", name: "Dimensionsfalte", desc: "Zapft Energie aus gefalteten Raumdimensionen.", baseCost: 2.1e8, baseProd: 52000 },
+  { id: "starcore", name: "Sternkern-Extraktor", desc: "Entzieht einem künstlichen Sternkern Energie.", baseCost: 2.8e9, baseProd: 340000 },
 ];
 
-// angle: 0=right(B) 90=down(C) 180=left(A) 270=up(D), radius in % of container
+// angle: 0=rechts(B) 90=unten(C) 180=links(A) 270=oben(D), radius in % des Containers
 const SKILLS = [
   { id: "a1", path: "a", name: "Präzisionsschlag", desc: "Klicks erzeugen +25% mehr Energie.", cost: 10, currency: "fp", requires: [], angle: 180, radius: 16 },
   { id: "a2", path: "a", name: "Kinetischer Rhythmus", desc: "Klicks innerhalb von 0,5s bauen einen Kombo-Zähler auf (+1% Ausstoß pro Stufe, max. 50).", cost: 25, currency: "fp", requires: ["a1"], angle: 180, radius: 27 },
-  { id: "a3", path: "a", name: "Hydraulischer Druck", desc: "Klicks reduzieren Abklingzeiten aktiver Fähigkeiten.", cost: 50, currency: "fp", requires: ["a2"], angle: 180, radius: 38 },
-  { id: "a4", path: "a", name: "Überladung", desc: "Klicks lösen sofort 5% des aktuellen passiven Sekundeneinkommens aus.", cost: 150, currency: "fp", requires: ["a3"], angle: 180, radius: 47, mastery: true },
+  { id: "a3", path: "a", name: "Hydraulischer Druck", desc: "Klicks reduzieren die Abklingzeit aller Sonder-Boosts um 0,2s.", cost: 50, currency: "fp", requires: ["a2"], angle: 180, radius: 38 },
+  { id: "a4", path: "a", name: "Überladung", desc: "Klicks lösen sofort 5% des aktuellen passiven Sekundeneinkommens aus.", cost: 150, currency: "fp", requires: ["a3"], angle: 180, radius: 48, mastery: true },
+  { id: "a2a", path: "a", name: "Adrenalin-Stoß", desc: "Klick-Energie zusätzlich +5%.", cost: 20, currency: "fp", requires: ["a2"], angle: 163, radius: 31, minor: true },
+  { id: "a2b", path: "a", name: "Kombo-Speicher", desc: "Kombo-Toleranzfenster von 0,5s auf 0,7s erweitert.", cost: 20, currency: "fp", requires: ["a2"], angle: 197, radius: 31, minor: true },
 
-  { id: "b1", path: "b", name: "Dauerbetrieb", desc: "Alle passiven Generatoren arbeiten +15% effizienter.", cost: 10, currency: "fp", requires: [], angle: 0, radius: 16 },
+  { id: "b1", path: "b", name: "Dauerbetrieb", desc: "Alle passiven Generatoren arbeiten +15% effizienter. Instabilität zerfällt +50% schneller.", cost: 10, currency: "fp", requires: [], angle: 0, radius: 16 },
   { id: "b2", path: "b", name: "Massenproduktion", desc: "Die Preisskalierung für das nächste Gebäude-Upgrade sinkt um 5%.", cost: 25, currency: "fp", requires: ["b1"], angle: 0, radius: 27 },
   { id: "b3", path: "b", name: "Schwungrad-Speicher", desc: "Offline-Inaktivität generiert bis zu 12 Stunden lang 100% des normalen Ertrags.", cost: 50, currency: "fp", requires: ["b2"], angle: 0, radius: 38 },
-  { id: "b4", path: "b", name: "Autonomes Netz", desc: "Generatoren steigern ihre Effizienz um +1% für jedes gekaufte Gebäude desselben Typs.", cost: 150, currency: "fp", requires: ["b3"], angle: 0, radius: 47, mastery: true },
+  { id: "b4", path: "b", name: "Autonomes Netz", desc: "Generatoren steigern ihre Effizienz um +1% für jedes gekaufte Gebäude desselben Typs.", cost: 150, currency: "fp", requires: ["b3"], angle: 0, radius: 48, mastery: true },
+  { id: "b2a", path: "b", name: "Kühlsystem", desc: "Käufe von Generatoren erzeugen 20% weniger Kern-Instabilität.", cost: 20, currency: "fp", requires: ["b2"], angle: 343, radius: 31, minor: true },
+  { id: "b2b", path: "b", name: "Redundanz", desc: "Zusätzliche -5% Preisskalierung (stapelt mit Massenproduktion).", cost: 20, currency: "fp", requires: ["b2"], angle: 17, radius: 31, minor: true },
 
   { id: "c1", path: "c", name: "Instabile Entladung", desc: "5% Chance, dass Klicks das 5-fache an Energie liefern (Kritischer Ertrag).", cost: 10, currency: "fp", requires: [], angle: 90, radius: 16 },
   { id: "c2", path: "c", name: "Funkenflug", desc: "Unregelmäßig erscheinen Energie-Funken. Anklicken gewährt 60 Sekunden passive Produktion sofort.", cost: 25, currency: "fp", requires: ["c1"], angle: 90, radius: 27 },
   { id: "c3", path: "c", name: "Polaritäts-Spitze", desc: "Kritische Treffer erhöhen die Krit-Chance für 3 Sekunden um +10% (stapelbar).", cost: 50, currency: "fp", requires: ["c2"], angle: 90, radius: 38 },
-  { id: "c4", path: "c", name: "Quantensprung", desc: "Kritische Treffer erzeugen 0,1% der Kosten des teuersten aktiven Gebäudes als Bonus-Joule.", cost: 150, currency: "fp", requires: ["c3"], angle: 90, radius: 47, mastery: true },
+  { id: "c4", path: "c", name: "Quantensprung", desc: "Kritische Treffer erzeugen 0,1% der Kosten des teuersten aktiven Gebäudes als Bonus-Joule.", cost: 150, currency: "fp", requires: ["c3"], angle: 90, radius: 48, mastery: true },
+  { id: "c2a", path: "c", name: "Ladungspuffer", desc: "Energie-Funken gewähren 90 statt 60 Sekunden Ertrag.", cost: 20, currency: "fp", requires: ["c2"], angle: 73, radius: 31, minor: true },
+  { id: "c2b", path: "c", name: "Kritische Dämpfung", desc: "Kritische Treffer erzeugen 30% weniger Kern-Instabilität.", cost: 20, currency: "fp", requires: ["c2"], angle: 107, radius: 31, minor: true },
 
   { id: "d1", path: "d", name: "Rest-Spannung", desc: "Starte nach einem Kollaps mit 10% der vorherigen Generatoren-Stufen.", cost: 5, currency: "entropy", requires: [], angle: 270, radius: 18 },
   { id: "d2", path: "d", name: "Katalysator", desc: "Jeder Punkt Entropie erhöht das Generieren von Forschungspunkten um +2%.", cost: 5, currency: "entropy", requires: ["d1"], angle: 270, radius: 31 },
-  { id: "d3", path: "d", name: "Speicher-Expansion", desc: "Schaltet eine zweite Skilltree-Insel frei und gewährt +10% Gesamtproduktion.", cost: 15, currency: "entropy", requires: ["d2"], angle: 270, radius: 44 },
+  { id: "d3", path: "d", name: "Speicher-Expansion", desc: "Schaltet die zweite Skilltree-Insel frei und gewährt +10% Gesamtproduktion.", cost: 15, currency: "entropy", requires: ["d2"], angle: 270, radius: 44 },
 
   { id: "ab", path: "bridge", name: "Kinematische Kopplung", desc: "Jeder Klick erhöht die Produktionsgeschwindigkeit aller Generatoren für 5s um +0,5% (stapelbar).", cost: 40, currency: "fp", requires: ["a2", "b2"], angle: 255, radius: 21 },
   { id: "ac", path: "bridge", name: "Kritische Kette", desc: "Erreicht der Kombo-Zähler 50, ist der nächste Klick zu 100% kritisch mit 10-fachem Multiplikator.", cost: 60, currency: "fp", requires: ["a3", "c3"], angle: 135, radius: 21 },
   { id: "bc", path: "bridge", name: "Automatisierte Entladung", desc: "Passive Generatoren können nun ebenfalls kritische Treffer auslösen (halbe Wahrscheinlichkeit des manuellen Werts).", cost: 40, currency: "fp", requires: ["b2", "c2"], angle: 45, radius: 21 },
+
+  { id: "island1", path: "island", name: "Temporal-Injektor", desc: "Schaltet den Sonder-Boost „Zeitraffer“ frei.", cost: 25, currency: "entropy", requires: ["d3"] },
+  { id: "island2", path: "island", name: "Feldverstärker", desc: "+8% globale Gesamtproduktion (stapelt mit Speicher-Expansion).", cost: 40, currency: "entropy", requires: ["island1"] },
+  { id: "island3", path: "island", name: "Kompressionskern", desc: "Kern-Instabilität steigt 20% langsamer.", cost: 60, currency: "entropy", requires: ["island2"] },
+  { id: "island4", path: "island", name: "Ewiger Kern", desc: "Verdoppelt die maximale Offline-Dauer auf 24 Stunden.", cost: 100, currency: "entropy", requires: ["island3"], mastery: true },
+];
+
+const ABILITIES = [
+  { id: "stabilize", name: "Notstabilisierung", icon: "⛊", desc: "Reduziert die Kern-Instabilität sofort um 40 Punkte.", baseCooldown: 30000, alwaysUnlocked: true },
+  { id: "overload", name: "Überladungsstoß", icon: "⚡", desc: "Verdreifacht die Klick-Energie für 8 Sekunden — erhöht dabei die Instabilität.", baseCooldown: 45000, duration: 8000, alwaysUnlocked: true },
+  { id: "timewarp", name: "Zeitraffer", icon: "⏱", desc: "Erzeugt sofort 30 Sekunden des aktuellen passiven Ertrags.", baseCooldown: 90000, requiresSkill: "island1" },
 ];
 
 function defaultState() {
   const generators = {};
   GENERATORS.forEach(g => { generators[g.id] = 0; });
+  const abilityCooldowns = {};
+  ABILITIES.forEach(a => { abilityCooldowns[a.id] = 0; });
   return {
     joule: 0,
     totalJouleEver: 0,
@@ -58,6 +80,10 @@ function defaultState() {
     critBuffs: [],
     abBuffs: [],
     hasCollapsedOnce: false,
+    instability: 0,
+    abilityCooldowns,
+    overloadActiveUntil: 0,
+    meltdownCount: 0,
     lastSeen: Date.now(),
   };
 }
@@ -81,6 +107,7 @@ function load() {
     const base = defaultState();
     return Object.assign(base, parsed, {
       generators: Object.assign(base.generators, parsed.generators || {}),
+      abilityCooldowns: Object.assign(base.abilityCooldowns, parsed.abilityCooldowns || {}),
     });
   } catch (e) {
     return defaultState();
@@ -102,12 +129,13 @@ function formatNumber(n) {
 
 // ---------- Derived values ----------
 
-function generatorInfo(id) {
-  return GENERATORS.find(g => g.id === id);
-}
+function generatorInfo(id) { return GENERATORS.find(g => g.id === id); }
 
 function costGrowth() {
-  return 1 + 0.15 * (hasSkill("b2") ? 0.95 : 1);
+  let g = 1.15;
+  if (hasSkill("b2")) g -= 0.15 * 0.05;
+  if (hasSkill("b2b")) g -= 0.15 * 0.05;
+  return g;
 }
 
 function generatorCost(id, count) {
@@ -149,7 +177,16 @@ function getClickCritChance() {
 }
 
 function globalMultiplier() {
-  return 1 + (hasSkill("d3") ? 0.10 : 0);
+  let m = 1;
+  if (hasSkill("d3")) m += 0.10;
+  if (hasSkill("island2")) m += 0.08;
+  return m;
+}
+
+function instabilityPenalty() {
+  if (state.instability >= 80) return 0.75;
+  if (state.instability >= 50) return 0.9;
+  return 1;
 }
 
 function joulePerSecond() {
@@ -164,6 +201,7 @@ function joulePerSecond() {
   total *= 1 + (hasSkill("b1") ? 0.15 : 0);
   total *= 1 + (hasSkill("ab") ? activeAbBuffCount() * 0.005 : 0);
   total *= globalMultiplier();
+  total *= instabilityPenalty();
   return total;
 }
 
@@ -191,27 +229,34 @@ function addJoule(amount) {
   state.totalJouleEver += amount;
 }
 
+function addInstability(amount) {
+  if (amount <= 0) return;
+  if (hasSkill("island3")) amount *= 0.8;
+  state.instability = Math.min(100, state.instability + amount);
+}
+
 // ---------- Click handling ----------
 
 function onCoreClick(evt) {
   const now = Date.now();
+  const comboWindow = 500 + (hasSkill("a2b") ? 200 : 0);
 
   if (hasSkill("a2")) {
-    state.combo = (now - state.lastClickTime <= 500) ? Math.min(50, state.combo + 1) : 1;
+    state.combo = (now - state.lastClickTime <= comboWindow) ? Math.min(50, state.combo + 1) : 1;
   }
   state.lastClickTime = now;
 
   const comboMult = hasSkill("a2") ? 1 + state.combo * 0.01 : 1;
-  const clickMult = hasSkill("a1") ? 1.25 : 1;
+  let clickMult = hasSkill("a1") ? 1.25 : 1;
+  if (hasSkill("a2a")) clickMult *= 1.05;
+  if (now < state.overloadActiveUntil) clickMult *= 3;
   const basePower = 1 * clickMult * comboMult;
 
   let isCrit = false;
   let critMult = 1;
   let guaranteed = false;
 
-  if (hasSkill("ac") && state.combo >= 50) {
-    guaranteed = true;
-  }
+  if (hasSkill("ac") && state.combo >= 50) guaranteed = true;
   const critChance = getClickCritChance();
   if (guaranteed || (hasSkill("c1") && Math.random() < critChance)) {
     isCrit = true;
@@ -226,6 +271,18 @@ function onCoreClick(evt) {
   if (hasSkill("ab")) state.abBuffs.push(now + AB_BUFF_MS);
   if (isCrit && hasSkill("c4")) gained += mostExpensiveActiveGeneratorCost() * 0.001;
 
+  if (isCrit) {
+    let critInstab = 2;
+    if (hasSkill("c2b")) critInstab *= 0.7;
+    addInstability(critInstab);
+  }
+
+  if (hasSkill("a3")) {
+    ABILITIES.forEach(ab => {
+      state.abilityCooldowns[ab.id] = Math.max(now, (state.abilityCooldowns[ab.id] || 0) - 200);
+    });
+  }
+
   addJoule(gained);
   playCoreFeedback(isCrit);
   renderTopbar();
@@ -238,9 +295,29 @@ function playCoreFeedback(isCrit) {
   pulse.className = "click-pulse";
   core.appendChild(pulse);
   setTimeout(() => pulse.remove(), 550);
+  spawnClickParticles(isCrit);
   if (isCrit) {
     core.classList.add("crit");
     setTimeout(() => core.classList.remove("crit"), 250);
+  }
+}
+
+function spawnClickParticles(isCrit) {
+  const core = document.getElementById("core");
+  const rect = core.getBoundingClientRect();
+  const cx = rect.width / 2, cy = rect.height / 2;
+  const count = isCrit ? 16 : 7;
+  for (let i = 0; i < count; i++) {
+    const p = document.createElement("div");
+    p.className = "core-particle" + (isCrit ? " crit" : "");
+    const angle = Math.random() * Math.PI * 2;
+    const dist = 40 + Math.random() * (isCrit ? 100 : 60);
+    p.style.setProperty("--dx", Math.cos(angle) * dist + "px");
+    p.style.setProperty("--dy", Math.sin(angle) * dist + "px");
+    p.style.left = cx + "px";
+    p.style.top = cy + "px";
+    core.appendChild(p);
+    setTimeout(() => p.remove(), 700);
   }
 }
 
@@ -256,15 +333,21 @@ function buyGenerator(id) {
   if (state.joule < cost) return;
   state.joule -= cost;
   state.generators[id] = count + n;
+
+  let instabGain = Math.min(5, n * 0.15);
+  if (hasSkill("b2a")) instabGain *= 0.8;
+  addInstability(instabGain);
+
   save();
   renderGenerators();
   renderTopbar();
+  renderHome();
 }
 
 function renderGenerators() {
   const list = document.getElementById("generator-list");
   list.innerHTML = "";
-  GENERATORS.forEach(g => {
+  GENERATORS.forEach((g, idx) => {
     const count = state.generators[g.id] || 0;
     let n = 1;
     if (buyMode === "10") n = 10;
@@ -274,8 +357,10 @@ function renderGenerators() {
 
     const row = document.createElement("div");
     row.className = "generator" + (affordable ? "" : " unaffordable");
+    row.style.setProperty("--tier-hue", (idx * 34) % 360);
     row.innerHTML = `
-      <div>
+      <div class="g-tier">${idx + 1}</div>
+      <div class="g-main">
         <div class="g-name">${g.name}</div>
         <div class="g-desc">${g.desc}</div>
       </div>
@@ -299,7 +384,7 @@ function skillById(id) { return SKILLS.find(s => s.id === id); }
 
 function canUnlock(skill) {
   if (hasSkill(skill.id)) return false;
-  if (skill.path === "d" && !state.hasCollapsedOnce) return false;
+  if ((skill.path === "d" || skill.path === "island") && !state.hasCollapsedOnce) return false;
   for (const req of skill.requires) if (!hasSkill(req)) return false;
   const balance = skill.currency === "entropy" ? state.entropy : state.fp;
   return balance >= skill.cost;
@@ -321,6 +406,7 @@ function unlockSkill(id) {
   renderSkilltree();
   renderTopbar();
   renderPrestige();
+  renderAbilities();
 }
 
 let treeBuilt = false;
@@ -329,10 +415,14 @@ function buildSkilltree() {
   const svg = document.getElementById("tree-lines");
   const nodesLayer = document.getElementById("tree-nodes");
   svg.innerHTML = "";
+  nodesLayer.querySelectorAll(".skill-node").forEach(n => n.remove());
 
-  SKILLS.forEach(skill => {
+  const mainSkills = SKILLS.filter(s => s.path !== "island");
+
+  mainSkills.forEach(skill => {
     skill.requires.forEach(reqId => {
       const req = skillById(reqId);
+      if (!req || req.path === "island") return;
       const p1 = polarPos(skill.angle, skill.radius);
       const p2 = polarPos(req.angle, req.radius);
       const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
@@ -356,10 +446,10 @@ function buildSkilltree() {
     svg.appendChild(line);
   });
 
-  SKILLS.forEach(skill => {
+  mainSkills.forEach(skill => {
     const pos = polarPos(skill.angle, skill.radius);
     const node = document.createElement("div");
-    node.className = "skill-node path-" + skill.path + (skill.mastery ? " mastery" : "");
+    node.className = "skill-node path-" + skill.path + (skill.mastery ? " mastery" : "") + (skill.minor ? " minor" : "");
     node.style.left = pos.x + "%";
     node.style.top = pos.y + "%";
     node.textContent = skill.id.toUpperCase();
@@ -374,14 +464,33 @@ function buildSkilltree() {
   treeBuilt = true;
 }
 
+function buildIslandPanel() {
+  const container = document.getElementById("island-nodes");
+  container.innerHTML = "";
+  const labels = ["I", "II", "III", "IV"];
+  SKILLS.filter(s => s.path === "island").forEach((skill, idx) => {
+    const node = document.createElement("div");
+    node.className = "skill-node path-island" + (skill.mastery ? " mastery" : "");
+    node.textContent = labels[idx] || (idx + 1);
+    node.dataset.id = skill.id;
+    node.addEventListener("click", () => {
+      selectedSkillId = skill.id;
+      renderSkilltree();
+    });
+    container.appendChild(node);
+  });
+}
+
 function renderSkilltree() {
-  if (!treeBuilt) buildSkilltree();
+  if (!treeBuilt) { buildSkilltree(); buildIslandPanel(); }
 
   SKILLS.forEach(skill => {
     const node = document.querySelector(`.skill-node[data-id="${skill.id}"]`);
     if (!node) return;
-    const visible = isVisible(skill);
-    node.style.display = visible ? "flex" : "none";
+    if (skill.path !== "island") {
+      const visible = isVisible(skill);
+      node.style.display = visible ? "flex" : "none";
+    }
     node.classList.toggle("unlocked", hasSkill(skill.id));
     node.classList.toggle("locked", !hasSkill(skill.id) && !canUnlock(skill));
     node.classList.toggle("affordable", !hasSkill(skill.id) && canUnlock(skill));
@@ -394,6 +503,8 @@ function renderSkilltree() {
     const b = idB === "center" || hasSkill(idB);
     line.classList.toggle("active", a && b);
   });
+
+  document.getElementById("island-panel").classList.toggle("visible", hasSkill("d3"));
 
   renderSkillDetail();
 }
@@ -409,12 +520,12 @@ function renderSkillDetail() {
   const unlockable = canUnlock(skill);
   const currencyLabel = skill.currency === "entropy" ? "Entropie" : "FP";
   const missingReqs = skill.requires.filter(r => !hasSkill(r));
-  const lockedByPrestige = skill.path === "d" && !state.hasCollapsedOnce;
+  const lockedByPrestige = (skill.path === "d" || skill.path === "island") && !state.hasCollapsedOnce;
 
   let statusLine = "";
   if (unlocked) statusLine = "Freigeschaltet";
   else if (lockedByPrestige) statusLine = "Erfordert einen Reaktor-Kollaps";
-  else if (missingReqs.length) statusLine = "Erfordert: " + missingReqs.map(r => r.toUpperCase()).join(", ");
+  else if (missingReqs.length) statusLine = "Erfordert: " + missingReqs.map(r => skillById(r).name).join(", ");
 
   box.innerHTML = `
     <h3>${skill.name}</h3>
@@ -425,6 +536,135 @@ function renderSkillDetail() {
   `;
   const btn = document.getElementById("unlock-btn");
   if (btn) btn.addEventListener("click", () => unlockSkill(skill.id));
+}
+
+// ---------- Abilities ----------
+
+function abilityUnlocked(ab) {
+  return ab.alwaysUnlocked || (ab.requiresSkill && hasSkill(ab.requiresSkill));
+}
+
+function canActivateAbility(ab) {
+  return abilityUnlocked(ab) && Date.now() >= (state.abilityCooldowns[ab.id] || 0);
+}
+
+function activateAbility(id) {
+  const ab = ABILITIES.find(a => a.id === id);
+  if (!ab || !canActivateAbility(ab)) return;
+  const now = Date.now();
+  state.abilityCooldowns[id] = now + ab.baseCooldown;
+
+  if (id === "stabilize") {
+    state.instability = Math.max(0, state.instability - 40);
+    toast("Notstabilisierung aktiviert: -40 Instabilität.");
+  } else if (id === "overload") {
+    state.overloadActiveUntil = now + ab.duration;
+    toast("Überladungsstoß aktiviert! Klick-Energie x3 für 8s.");
+  } else if (id === "timewarp") {
+    const bonus = joulePerSecond() * 30;
+    addJoule(bonus);
+    toast(`Zeitraffer: +${formatNumber(bonus)} Joule.`);
+  }
+
+  save();
+  renderAbilities();
+  renderTopbar();
+  renderHome();
+}
+
+let abilitiesBuilt = false;
+
+function buildAbilities() {
+  const row = document.getElementById("abilities-row");
+  row.innerHTML = "";
+  ABILITIES.forEach(ab => {
+    const btn = document.createElement("button");
+    btn.className = "ability-btn";
+    btn.dataset.id = ab.id;
+    btn.title = ab.desc;
+    btn.innerHTML = `
+      <span class="ab-icon">${ab.icon}</span>
+      <span class="ab-name">${ab.name}</span>
+      <span class="ab-cd">Bereit</span>
+      <span class="ab-progress"></span>
+    `;
+    btn.addEventListener("click", () => activateAbility(ab.id));
+    row.appendChild(btn);
+  });
+  abilitiesBuilt = true;
+}
+
+function renderAbilities() {
+  if (!abilitiesBuilt) buildAbilities();
+  const now = Date.now();
+  ABILITIES.forEach(ab => {
+    const btn = document.querySelector(`.ability-btn[data-id="${ab.id}"]`);
+    if (!btn) return;
+    const unlocked = abilityUnlocked(ab);
+    const readyAt = state.abilityCooldowns[ab.id] || 0;
+    const remaining = Math.max(0, readyAt - now);
+    const ready = remaining <= 0;
+
+    btn.classList.toggle("locked", !unlocked);
+    btn.disabled = !unlocked || !ready;
+
+    const cdEl = btn.querySelector(".ab-cd");
+    const progEl = btn.querySelector(".ab-progress");
+    if (!unlocked) {
+      cdEl.textContent = "Gesperrt";
+      progEl.style.width = "0%";
+    } else if (!ready) {
+      cdEl.textContent = (remaining / 1000).toFixed(1) + "s";
+      const pct = 100 - (remaining / ab.baseCooldown) * 100;
+      progEl.style.width = Math.max(0, Math.min(100, pct)) + "%";
+    } else {
+      cdEl.textContent = "Bereit";
+      progEl.style.width = "100%";
+    }
+  });
+}
+
+// ---------- Instability / Meltdown ----------
+
+function triggerMeltdown() {
+  const lossJoule = state.joule * 0.25;
+  state.joule -= lossJoule;
+
+  let bestId = null, bestCount = -1;
+  GENERATORS.forEach(g => {
+    const c = state.generators[g.id] || 0;
+    if (c > bestCount) { bestCount = c; bestId = g.id; }
+  });
+  let damagedText = "";
+  if (bestId && bestCount > 0) {
+    const loss = Math.ceil(bestCount * 0.1);
+    state.generators[bestId] = Math.max(0, bestCount - loss);
+    damagedText = ` ${generatorInfo(bestId).name} verliert ${loss} Stufen.`;
+  }
+
+  state.instability = 35;
+  state.meltdownCount += 1;
+  toast(`⚠ Kernschmelze! -${formatNumber(lossJoule)} J.${damagedText}`);
+  triggerMeltdownEffect();
+  save();
+}
+
+function triggerMeltdownEffect() {
+  document.body.classList.add("meltdown-flash");
+  setTimeout(() => document.body.classList.remove("meltdown-flash"), 700);
+  const core = document.getElementById("core");
+  core.classList.add("shake");
+  setTimeout(() => core.classList.remove("shake"), 500);
+}
+
+function updateInstabilityGauge() {
+  const val = document.getElementById("instability-value");
+  const fill = document.getElementById("instability-fill");
+  if (!val || !fill) return;
+  val.textContent = state.instability.toFixed(0) + "%";
+  fill.style.width = state.instability + "%";
+  fill.classList.toggle("warn", state.instability >= 50 && state.instability < 80);
+  fill.classList.toggle("critical", state.instability >= 80);
 }
 
 // ---------- Prestige ----------
@@ -448,12 +688,17 @@ function doCollapse() {
   state.combo = 0;
   state.critBuffs = [];
   state.abBuffs = [];
+  state.instability = 0;
+  state.overloadActiveUntil = 0;
 
   GENERATORS.forEach(g => {
     state.generators[g.id] = hasSkill("d1") ? Math.floor(prevCounts[g.id] * 0.10) : 0;
   });
 
-  unlockedSet = new Set(Array.from(unlockedSet).filter(id => skillById(id).path === "d"));
+  unlockedSet = new Set(Array.from(unlockedSet).filter(id => {
+    const s = skillById(id);
+    return s.path === "d" || s.path === "island";
+  }));
 
   save();
   toast(`Kollaps ausgelöst! +${gain} Entropie erhalten.`);
@@ -488,12 +733,14 @@ function spawnSpark() {
   el.className = "spark";
   const margin = 60;
   const x = margin + Math.random() * (window.innerWidth - margin * 2);
-  const y = 120 + Math.random() * (window.innerHeight - 300);
+  const y = 120 + Math.random() * (window.innerHeight - 320);
   el.style.left = x + "px";
   el.style.top = y + "px";
   el.addEventListener("click", () => {
-    const bonus = joulePerSecond() * 60;
+    const seconds = hasSkill("c2a") ? 90 : 60;
+    const bonus = joulePerSecond() * seconds;
     addJoule(bonus);
+    addInstability(1);
     toast(`Energie-Funke eingesammelt: +${formatNumber(bonus)} J`);
     el.remove();
     renderTopbar();
@@ -511,7 +758,7 @@ function toast(message) {
   el.className = "toast";
   el.textContent = message;
   layer.appendChild(el);
-  setTimeout(() => el.remove(), 3000);
+  setTimeout(() => el.remove(), 3200);
 }
 
 // ---------- Rendering: topbar / home ----------
@@ -529,6 +776,9 @@ function renderHome() {
   document.getElementById("stat-jps").textContent = formatNumber(joulePerSecond());
   document.getElementById("stat-fps").textContent = formatNumber(fpPerSecond());
   document.getElementById("stat-lifetime").textContent = formatNumber(state.totalJouleEver);
+  updateInstabilityGauge();
+  renderAbilities();
+  document.getElementById("core").classList.toggle("overloaded", Date.now() < state.overloadActiveUntil);
 }
 
 function renderAll() {
@@ -565,13 +815,22 @@ function gameLoop() {
   }
   addJoule(produced);
 
-  if (hasSkill("a2") && now - state.lastClickTime > 500) {
+  const comboWindow = 500 + (hasSkill("a2b") ? 200 : 0);
+  if (hasSkill("a2") && now - state.lastClickTime > comboWindow) {
     state.combo = 0;
   }
 
   const fpGain = fpPerSecond() * dt;
   state.fp += fpGain;
   state.totalFpEver += fpGain;
+
+  const decayRate = 1.2 * (hasSkill("b1") ? 1.5 : 1);
+  state.instability = Math.max(0, state.instability - decayRate * dt);
+
+  if (hasSkill("a2") && state.combo >= 30) addInstability(0.3 * dt);
+  if (now < state.overloadActiveUntil) addInstability(3 * dt);
+
+  if (state.instability >= 100) triggerMeltdown();
 
   maybeSpawnSpark(dt);
 
@@ -594,6 +853,10 @@ function tickWrapper() {
 
 // ---------- Offline progress ----------
 
+function maxOfflineMs() {
+  return hasSkill("island4") ? BASE_OFFLINE_MS * 2 : BASE_OFFLINE_MS;
+}
+
 function applyOfflineProgress() {
   const elapsedMs = Date.now() - (state.lastSeen || Date.now());
   if (elapsedMs < 5000) return;
@@ -602,7 +865,7 @@ function applyOfflineProgress() {
     hint.textContent = "Schalte Schwungrad-Speicher (Pfad Automation) frei, um Offline-Fortschritt zu erhalten.";
     return;
   }
-  const cappedMs = Math.min(elapsedMs, MAX_OFFLINE_MS);
+  const cappedMs = Math.min(elapsedMs, maxOfflineMs());
   const seconds = cappedMs / 1000;
   const gained = joulePerSecond() * seconds;
   addJoule(gained);
@@ -626,6 +889,7 @@ function importSave() {
     const base = defaultState();
     state = Object.assign(base, parsed, {
       generators: Object.assign(base.generators, parsed.generators || {}),
+      abilityCooldowns: Object.assign(base.abilityCooldowns, parsed.abilityCooldowns || {}),
     });
     unlockedSet = new Set(state.unlockedSkills || []);
     save();
@@ -672,6 +936,8 @@ function init() {
   document.getElementById("btn-reset").addEventListener("click", resetSave);
 
   buildSkilltree();
+  buildIslandPanel();
+  buildAbilities();
   renderAll();
   save();
 
