@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Kinetik-Kern</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header id="topbar">
+  <div id="brand"><span id="brand-dot"></span>KINETIK-KERN</div>
+  <div id="topbar-resources">
+    <div class="res-chip" id="chip-joule">
+      <span class="res-label">Joule</span>
+      <span class="res-value" id="joule-value">0</span>
+    </div>
+    <div class="res-chip" id="chip-fp">
+      <span class="res-label">FP</span>
+      <span class="res-value" id="fp-value">0</span>
+    </div>
+    <div class="res-chip" id="chip-entropy">
+      <span class="res-label">Entropie</span>
+      <span class="res-value" id="entropy-value">0</span>
+    </div>
+  </div>
+</header>
+
+<main id="views">
+
+  <section class="view active" id="view-home">
+    <div id="combo-badge">Kombo <span id="combo-value">0</span></div>
+    <div id="core-wrap">
+      <div id="core">
+        <div id="core-ring-a" class="core-ring"></div>
+        <div id="core-ring-b" class="core-ring"></div>
+        <div id="core-inner">
+          <span id="core-joule-value">0</span>
+          <span id="core-sub">JOULE</span>
+        </div>
+      </div>
+    </div>
+    <div id="crit-badge">Krit-Chance <span id="crit-value">0%</span></div>
+    <div id="home-stats">
+      <div class="stat"><span class="stat-value" id="stat-jps">0</span><span class="stat-label">J / Sek</span></div>
+      <div class="stat"><span class="stat-value" id="stat-fps">0</span><span class="stat-label">FP / Sek</span></div>
+      <div class="stat"><span class="stat-value" id="stat-lifetime">0</span><span class="stat-label">Lebenszeit-J</span></div>
+    </div>
+  </section>
+
+  <section class="view" id="view-generators">
+    <div class="view-header">
+      <h2>Generatoren</h2>
+      <div id="buy-mode-buttons">
+        <button class="buy-mode active" data-mode="1">Kauf 1</button>
+        <button class="buy-mode" data-mode="10">Kauf 10</button>
+        <button class="buy-mode" data-mode="max">Max</button>
+      </div>
+    </div>
+    <div id="generator-list"></div>
+  </section>
+
+  <section class="view" id="view-skilltree">
+    <div class="view-header"><h2>Resonanz-Matrix</h2></div>
+    <div id="tree-container">
+      <svg id="tree-lines" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
+      <div id="tree-nodes">
+        <div id="tree-center">KERN</div>
+      </div>
+      <span class="arm-label label-d">PRESTIGE / ENTROPIE</span>
+      <span class="arm-label label-a">MANUELL / AKTIV</span>
+      <span class="arm-label label-b">AUTOMATION</span>
+      <span class="arm-label label-c">CHANCE / QUANTEN</span>
+    </div>
+    <div id="skill-detail">
+      <p class="hint">Wähle einen Knoten, um Details zu sehen.</p>
+    </div>
+  </section>
+
+  <section class="view" id="view-prestige">
+    <div class="view-header"><h2>Reaktor-Kollaps</h2></div>
+    <p class="hint">
+      Ein Kollaps setzt Joule, Generatoren und die Pfade Manuell / Automation / Quanten zurück,
+      gewährt aber Entropie basierend auf deiner insgesamt erzeugten Energie. Entropie schaltet
+      den permanenten Entropie-Pfad frei.
+    </p>
+    <div id="prestige-projection">
+      Aktueller Kollaps-Ertrag: <strong id="prestige-gain">0</strong> Entropie
+    </div>
+    <button id="collapse-btn">Kollaps auslösen</button>
+  </section>
+
+  <section class="view" id="view-settings">
+    <div class="view-header"><h2>Einstellungen</h2></div>
+    <div id="settings-list">
+      <button id="btn-export">Speicherstand exportieren</button>
+      <button id="btn-import">Speicherstand importieren</button>
+      <button id="btn-reset" class="danger">Spielstand löschen</button>
+    </div>
+    <textarea id="io-area" placeholder="Export erscheint hier / Import hier einfügen..."></textarea>
+    <p class="hint" id="offline-hint"></p>
+  </section>
+
+</main>
+
+<nav id="bottom-nav">
+  <button class="nav-btn active" data-view="home"><span class="nav-icon">⌂</span><span class="nav-text">Home</span></button>
+  <button class="nav-btn" data-view="generators"><span class="nav-icon">⚙</span><span class="nav-text">Generatoren</span></button>
+  <button class="nav-btn" data-view="skilltree"><span class="nav-icon">◈</span><span class="nav-text">Skilltree</span></button>
+  <button class="nav-btn" data-view="prestige"><span class="nav-icon">✦</span><span class="nav-text">Prestige</span></button>
+  <button class="nav-btn" data-view="settings"><span class="nav-icon">⚒</span><span class="nav-text">Settings</span></button>
+</nav>
+
+<div id="spark-layer"></div>
+<div id="toast-layer"></div>
+
+<script src="game.js"></script>
+</body>
+</html>
