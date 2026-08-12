@@ -6,6 +6,9 @@ const TICK_MS = 100;
 const AB_BUFF_MS = 5000;
 const C3_BUFF_MS = 3000;
 const BASE_OFFLINE_MS = 12 * 60 * 60 * 1000;
+const DEV_JOULE = 1e15;
+const DEV_FP = 1e9;
+const DEV_ENTROPY = 1e6;
 
 const GENERATORS = [
   { id: "micro", name: "Mikro-Kondensator", desc: "Speichert kleine Energiemengen.", baseCost: 15, baseProd: 0.1 },
@@ -19,41 +22,61 @@ const GENERATORS = [
   { id: "starcore", name: "Sternkern-Extraktor", desc: "Entzieht einem künstlichen Sternkern Energie.", baseCost: 2.8e9, baseProd: 340000 },
 ];
 
+// Jeder Pfad verzweigt sich nach außen: Wurzel -> Stamm -> Gabelung (2) -> Enden (4).
 // angle: 0=rechts(B) 90=unten(C) 180=links(A) 270=oben(D), radius in % des Containers
 const SKILLS = [
+  // --- Pfad A: Impuls (Manuell/Aktiv) ---
   { id: "a1", path: "a", name: "Präzisionsschlag", desc: "Klicks erzeugen +25% mehr Energie.", cost: 10, currency: "fp", requires: [], angle: 180, radius: 16 },
   { id: "a2", path: "a", name: "Kinetischer Rhythmus", desc: "Klicks innerhalb von 0,5s bauen einen Kombo-Zähler auf (+1% Ausstoß pro Stufe, max. 50).", cost: 25, currency: "fp", requires: ["a1"], angle: 180, radius: 27 },
-  { id: "a3", path: "a", name: "Hydraulischer Druck", desc: "Klicks reduzieren die Abklingzeit aller Sonder-Boosts um 0,2s.", cost: 50, currency: "fp", requires: ["a2"], angle: 180, radius: 38 },
-  { id: "a4", path: "a", name: "Überladung", desc: "Klicks lösen sofort 5% des aktuellen passiven Sekundeneinkommens aus.", cost: 150, currency: "fp", requires: ["a3"], angle: 180, radius: 48, mastery: true },
   { id: "a2a", path: "a", name: "Adrenalin-Stoß", desc: "Klick-Energie zusätzlich +5%.", cost: 20, currency: "fp", requires: ["a2"], angle: 163, radius: 31, minor: true },
   { id: "a2b", path: "a", name: "Kombo-Speicher", desc: "Kombo-Toleranzfenster von 0,5s auf 0,7s erweitert.", cost: 20, currency: "fp", requires: ["a2"], angle: 197, radius: 31, minor: true },
+  { id: "a3a", path: "a", name: "Hydraulischer Druck", desc: "Klicks reduzieren die Abklingzeit aller Sonder-Boosts um 0,2s.", cost: 50, currency: "fp", requires: ["a2"], angle: 158, radius: 38 },
+  { id: "a3b", path: "a", name: "Rhythmus-Verstärker", desc: "Bei jeder 10. Kombo-Stufe ist der nächste Klick doppelt so stark.", cost: 50, currency: "fp", requires: ["a2"], angle: 202, radius: 38 },
+  { id: "a4a1", path: "a", name: "Überladung", desc: "Klicks lösen sofort 5% des aktuellen passiven Sekundeneinkommens aus.", cost: 90, currency: "fp", requires: ["a3a"], angle: 147, radius: 48, mastery: true },
+  { id: "a4a2", path: "a", name: "Doppelstoß", desc: "Sonder-Boosts mit Wirkungsdauer halten 50% länger an.", cost: 90, currency: "fp", requires: ["a3a"], angle: 169, radius: 48, mastery: true },
+  { id: "a4b1", path: "a", name: "Unaufhaltsam", desc: "Die maximale Kombo-Stufe steigt von 50 auf 75.", cost: 90, currency: "fp", requires: ["a3b"], angle: 191, radius: 48, mastery: true },
+  { id: "a4b2", path: "a", name: "Perfekte Synchronität", desc: "Erreicht die Kombo 50, werden alle Sonder-Boosts sofort wieder bereit.", cost: 90, currency: "fp", requires: ["a3b"], angle: 213, radius: 48, mastery: true },
 
+  // --- Pfad B: Maschine (Automation/Passiv) ---
   { id: "b1", path: "b", name: "Dauerbetrieb", desc: "Alle passiven Generatoren arbeiten +15% effizienter. Instabilität zerfällt +50% schneller.", cost: 10, currency: "fp", requires: [], angle: 0, radius: 16 },
   { id: "b2", path: "b", name: "Massenproduktion", desc: "Die Preisskalierung für das nächste Gebäude-Upgrade sinkt um 5%.", cost: 25, currency: "fp", requires: ["b1"], angle: 0, radius: 27 },
-  { id: "b3", path: "b", name: "Schwungrad-Speicher", desc: "Offline-Inaktivität generiert bis zu 12 Stunden lang 100% des normalen Ertrags.", cost: 50, currency: "fp", requires: ["b2"], angle: 0, radius: 38 },
-  { id: "b4", path: "b", name: "Autonomes Netz", desc: "Generatoren steigern ihre Effizienz um +1% für jedes gekaufte Gebäude desselben Typs.", cost: 150, currency: "fp", requires: ["b3"], angle: 0, radius: 48, mastery: true },
   { id: "b2a", path: "b", name: "Kühlsystem", desc: "Käufe von Generatoren erzeugen 20% weniger Kern-Instabilität.", cost: 20, currency: "fp", requires: ["b2"], angle: 343, radius: 31, minor: true },
   { id: "b2b", path: "b", name: "Redundanz", desc: "Zusätzliche -5% Preisskalierung (stapelt mit Massenproduktion).", cost: 20, currency: "fp", requires: ["b2"], angle: 17, radius: 31, minor: true },
+  { id: "b3a", path: "b", name: "Schwungrad-Speicher", desc: "Offline-Inaktivität generiert bis zu 12 Stunden lang 100% des normalen Ertrags.", cost: 50, currency: "fp", requires: ["b2"], angle: 338, radius: 38 },
+  { id: "b3b", path: "b", name: "Notfall-Puffer", desc: "Kernschmelzen beschädigen 50% weniger Generatoren-Stufen.", cost: 50, currency: "fp", requires: ["b2"], angle: 22, radius: 38 },
+  { id: "b4a1", path: "b", name: "Autonomes Netz", desc: "Generatoren steigern ihre Effizienz um +1% für jedes gekaufte Gebäude desselben Typs.", cost: 90, currency: "fp", requires: ["b3a"], angle: 327, radius: 48, mastery: true },
+  { id: "b4a2", path: "b", name: "Traumproduktion", desc: "Offline-Ertrag steigt auf 130% des normalen Werts.", cost: 90, currency: "fp", requires: ["b3a"], angle: 349, radius: 48, mastery: true },
+  { id: "b4b1", path: "b", name: "Präzisionsfertigung", desc: "Weitere -5% Preisskalierung (stapelt zusätzlich).", cost: 90, currency: "fp", requires: ["b3b"], angle: 11, radius: 48, mastery: true },
+  { id: "b4b2", path: "b", name: "Failsafe-Kern", desc: "Reduziert den Joule-Verlust einer Kernschmelze von 25% auf 10%.", cost: 90, currency: "fp", requires: ["b3b"], angle: 33, radius: 48, mastery: true },
 
+  // --- Pfad C: Quanten (Chance/Zufall) ---
   { id: "c1", path: "c", name: "Instabile Entladung", desc: "5% Chance, dass Klicks das 5-fache an Energie liefern (Kritischer Ertrag).", cost: 10, currency: "fp", requires: [], angle: 90, radius: 16 },
   { id: "c2", path: "c", name: "Funkenflug", desc: "Unregelmäßig erscheinen Energie-Funken. Anklicken gewährt 60 Sekunden passive Produktion sofort.", cost: 25, currency: "fp", requires: ["c1"], angle: 90, radius: 27 },
-  { id: "c3", path: "c", name: "Polaritäts-Spitze", desc: "Kritische Treffer erhöhen die Krit-Chance für 3 Sekunden um +10% (stapelbar).", cost: 50, currency: "fp", requires: ["c2"], angle: 90, radius: 38 },
-  { id: "c4", path: "c", name: "Quantensprung", desc: "Kritische Treffer erzeugen 0,1% der Kosten des teuersten aktiven Gebäudes als Bonus-Joule.", cost: 150, currency: "fp", requires: ["c3"], angle: 90, radius: 48, mastery: true },
   { id: "c2a", path: "c", name: "Ladungspuffer", desc: "Energie-Funken gewähren 90 statt 60 Sekunden Ertrag.", cost: 20, currency: "fp", requires: ["c2"], angle: 73, radius: 31, minor: true },
   { id: "c2b", path: "c", name: "Kritische Dämpfung", desc: "Kritische Treffer erzeugen 30% weniger Kern-Instabilität.", cost: 20, currency: "fp", requires: ["c2"], angle: 107, radius: 31, minor: true },
+  { id: "c3a", path: "c", name: "Polaritäts-Spitze", desc: "Kritische Treffer erhöhen die Krit-Chance für 3 Sekunden um +10% (stapelbar).", cost: 50, currency: "fp", requires: ["c2"], angle: 68, radius: 38 },
+  { id: "c3b", path: "c", name: "Quantenrauschen", desc: "Generatoren erhalten eine eigene Basis-Krit-Chance von 2% pro Sekunde.", cost: 50, currency: "fp", requires: ["c2"], angle: 112, radius: 38 },
+  { id: "c4a1", path: "c", name: "Quantensprung", desc: "Kritische Treffer erzeugen 0,1% der Kosten des teuersten aktiven Gebäudes als Bonus-Joule.", cost: 90, currency: "fp", requires: ["c3a"], angle: 57, radius: 48, mastery: true },
+  { id: "c4a2", path: "c", name: "Kettenblitz", desc: "Ein kritischer Treffer hat 15% Chance, sofort einen weiteren Klick auszulösen.", cost: 90, currency: "fp", requires: ["c3a"], angle: 79, radius: 48, mastery: true },
+  { id: "c4b1", path: "c", name: "Rauschverstärker", desc: "Die passive Basis-Krit-Chance steigt von 2% auf 5%.", cost: 90, currency: "fp", requires: ["c3b"], angle: 101, radius: 48, mastery: true },
+  { id: "c4b2", path: "c", name: "Perfekte Kontrolle", desc: "Kritische Treffer erzeugen keine Kern-Instabilität mehr.", cost: 90, currency: "fp", requires: ["c3b"], angle: 123, radius: 48, mastery: true },
 
+  // --- Pfad D: Entropie (Prestige/Meta) ---
   { id: "d1", path: "d", name: "Rest-Spannung", desc: "Starte nach einem Kollaps mit 10% der vorherigen Generatoren-Stufen.", cost: 5, currency: "entropy", requires: [], angle: 270, radius: 18 },
   { id: "d2", path: "d", name: "Katalysator", desc: "Jeder Punkt Entropie erhöht das Generieren von Forschungspunkten um +2%.", cost: 5, currency: "entropy", requires: ["d1"], angle: 270, radius: 31 },
-  { id: "d3", path: "d", name: "Speicher-Expansion", desc: "Schaltet die zweite Skilltree-Insel frei und gewährt +10% Gesamtproduktion.", cost: 15, currency: "entropy", requires: ["d2"], angle: 270, radius: 44 },
+  { id: "d3a", path: "d", name: "Speicher-Expansion", desc: "Schaltet die zweite Skilltree-Insel frei und gewährt +10% Gesamtproduktion.", cost: 15, currency: "entropy", requires: ["d2"], angle: 250, radius: 44 },
+  { id: "d3b", path: "d", name: "Temporal-Anker", desc: "Erhöht die maximale Offline-Dauer um weitere 6 Stunden.", cost: 15, currency: "entropy", requires: ["d2"], angle: 290, radius: 44 },
 
+  // --- Brücken: Synergien zwischen den Pfaden ---
   { id: "ab", path: "bridge", name: "Kinematische Kopplung", desc: "Jeder Klick erhöht die Produktionsgeschwindigkeit aller Generatoren für 5s um +0,5% (stapelbar).", cost: 40, currency: "fp", requires: ["a2", "b2"], angle: 255, radius: 21 },
-  { id: "ac", path: "bridge", name: "Kritische Kette", desc: "Erreicht der Kombo-Zähler 50, ist der nächste Klick zu 100% kritisch mit 10-fachem Multiplikator.", cost: 60, currency: "fp", requires: ["a3", "c3"], angle: 135, radius: 21 },
+  { id: "ac", path: "bridge", name: "Kritische Kette", desc: "Erreicht der Kombo-Zähler 50, ist der nächste Klick zu 100% kritisch mit 10-fachem Multiplikator.", cost: 60, currency: "fp", requires: ["a3a", "c3b"], angle: 135, radius: 21 },
   { id: "bc", path: "bridge", name: "Automatisierte Entladung", desc: "Passive Generatoren können nun ebenfalls kritische Treffer auslösen (halbe Wahrscheinlichkeit des manuellen Werts).", cost: 40, currency: "fp", requires: ["b2", "c2"], angle: 45, radius: 21 },
 
-  { id: "island1", path: "island", name: "Temporal-Injektor", desc: "Schaltet den Sonder-Boost „Zeitraffer“ frei.", cost: 25, currency: "entropy", requires: ["d3"] },
+  // --- Zweite Insel: permanente Relikte (nach Speicher-Expansion) ---
+  { id: "island1", path: "island", name: "Temporal-Injektor", desc: "Schaltet den Sonder-Boost „Zeitraffer“ frei.", cost: 25, currency: "entropy", requires: ["d3a"] },
   { id: "island2", path: "island", name: "Feldverstärker", desc: "+8% globale Gesamtproduktion (stapelt mit Speicher-Expansion).", cost: 40, currency: "entropy", requires: ["island1"] },
   { id: "island3", path: "island", name: "Kompressionskern", desc: "Kern-Instabilität steigt 20% langsamer.", cost: 60, currency: "entropy", requires: ["island2"] },
-  { id: "island4", path: "island", name: "Ewiger Kern", desc: "Verdoppelt die maximale Offline-Dauer auf 24 Stunden.", cost: 100, currency: "entropy", requires: ["island3"], mastery: true },
+  { id: "island4", path: "island", name: "Ewiger Kern", desc: "Verdoppelt die maximale Offline-Dauer.", cost: 100, currency: "entropy", requires: ["island3"], mastery: true },
 ];
 
 const ABILITIES = [
@@ -84,6 +107,7 @@ function defaultState() {
     abilityCooldowns,
     overloadActiveUntil: 0,
     meltdownCount: 0,
+    devUnlimited: false,
     lastSeen: Date.now(),
   };
 }
@@ -135,6 +159,7 @@ function costGrowth() {
   let g = 1.15;
   if (hasSkill("b2")) g -= 0.15 * 0.05;
   if (hasSkill("b2b")) g -= 0.15 * 0.05;
+  if (hasSkill("b4b1")) g -= 0.15 * 0.05;
   return g;
 }
 
@@ -172,15 +197,25 @@ function activeCritBuffCount() {
 
 function getClickCritChance() {
   let c = hasSkill("c1") ? 0.05 : 0;
-  if (hasSkill("c3")) c += activeCritBuffCount() * 0.10;
+  if (hasSkill("c3a")) c += activeCritBuffCount() * 0.10;
   return Math.min(c, 1);
+}
+
+function passiveBaseCritChance() {
+  if (hasSkill("c4b1")) return 0.05;
+  if (hasSkill("c3b")) return 0.02;
+  return 0;
 }
 
 function globalMultiplier() {
   let m = 1;
-  if (hasSkill("d3")) m += 0.10;
+  if (hasSkill("d3a")) m += 0.10;
   if (hasSkill("island2")) m += 0.08;
   return m;
+}
+
+function comboCap() {
+  return hasSkill("a4b1") ? 75 : 50;
 }
 
 function instabilityPenalty() {
@@ -195,7 +230,7 @@ function joulePerSecond() {
     const count = state.generators[g.id] || 0;
     if (count <= 0) return;
     let prod = count * g.baseProd;
-    if (hasSkill("b4")) prod *= (1 + count * 0.01);
+    if (hasSkill("b4a1")) prod *= (1 + count * 0.01);
     total += prod;
   });
   total *= 1 + (hasSkill("b1") ? 0.15 : 0);
@@ -237,12 +272,14 @@ function addInstability(amount) {
 
 // ---------- Click handling ----------
 
-function onCoreClick(evt) {
+function onCoreClick() {
   const now = Date.now();
   const comboWindow = 500 + (hasSkill("a2b") ? 200 : 0);
+  const cap = comboCap();
+  const prevCombo = state.combo;
 
   if (hasSkill("a2")) {
-    state.combo = (now - state.lastClickTime <= comboWindow) ? Math.min(50, state.combo + 1) : 1;
+    state.combo = (now - state.lastClickTime <= comboWindow) ? Math.min(cap, state.combo + 1) : 1;
   }
   state.lastClickTime = now;
 
@@ -250,6 +287,7 @@ function onCoreClick(evt) {
   let clickMult = hasSkill("a1") ? 1.25 : 1;
   if (hasSkill("a2a")) clickMult *= 1.05;
   if (now < state.overloadActiveUntil) clickMult *= 3;
+  if (hasSkill("a3b") && state.combo > 0 && state.combo % 10 === 0) clickMult *= 2;
   const basePower = 1 * clickMult * comboMult;
 
   let isCrit = false;
@@ -262,31 +300,40 @@ function onCoreClick(evt) {
     isCrit = true;
     critMult = guaranteed ? 10 : 5;
     if (guaranteed) state.combo = 0;
-    if (hasSkill("c3")) state.critBuffs.push(now + C3_BUFF_MS);
+    if (hasSkill("c3a")) state.critBuffs.push(now + C3_BUFF_MS);
   }
 
   let gained = basePower * critMult;
 
-  if (hasSkill("a4")) gained += joulePerSecond() * 0.05;
+  if (hasSkill("a4a1")) gained += joulePerSecond() * 0.05;
   if (hasSkill("ab")) state.abBuffs.push(now + AB_BUFF_MS);
-  if (isCrit && hasSkill("c4")) gained += mostExpensiveActiveGeneratorCost() * 0.001;
+  if (isCrit && hasSkill("c4a1")) gained += mostExpensiveActiveGeneratorCost() * 0.001;
 
-  if (isCrit) {
+  if (isCrit && !hasSkill("c4b2")) {
     let critInstab = 2;
     if (hasSkill("c2b")) critInstab *= 0.7;
     addInstability(critInstab);
   }
 
-  if (hasSkill("a3")) {
+  if (hasSkill("a3a")) {
     ABILITIES.forEach(ab => {
       state.abilityCooldowns[ab.id] = Math.max(now, (state.abilityCooldowns[ab.id] || 0) - 200);
     });
+  }
+
+  if (hasSkill("a4b2") && prevCombo < 50 && state.combo >= 50) {
+    ABILITIES.forEach(ab => { state.abilityCooldowns[ab.id] = 0; });
+    toast("Perfekte Synchronität! Alle Sonder-Boosts sind bereit.");
   }
 
   addJoule(gained);
   playCoreFeedback(isCrit);
   renderTopbar();
   renderHome();
+
+  if (isCrit && hasSkill("c4a2") && Math.random() < 0.15) {
+    setTimeout(onCoreClick, 60);
+  }
 }
 
 function playCoreFeedback(isCrit) {
@@ -504,7 +551,7 @@ function renderSkilltree() {
     line.classList.toggle("active", a && b);
   });
 
-  document.getElementById("island-panel").classList.toggle("visible", hasSkill("d3"));
+  document.getElementById("island-panel").classList.toggle("visible", hasSkill("d3a"));
 
   renderSkillDetail();
 }
@@ -558,8 +605,9 @@ function activateAbility(id) {
     state.instability = Math.max(0, state.instability - 40);
     toast("Notstabilisierung aktiviert: -40 Instabilität.");
   } else if (id === "overload") {
-    state.overloadActiveUntil = now + ab.duration;
-    toast("Überladungsstoß aktiviert! Klick-Energie x3 für 8s.");
+    const duration = ab.duration * (hasSkill("a4a2") ? 1.5 : 1);
+    state.overloadActiveUntil = now + duration;
+    toast(`Überladungsstoß aktiviert! Klick-Energie x3 für ${(duration / 1000).toFixed(0)}s.`);
   } else if (id === "timewarp") {
     const bonus = joulePerSecond() * 30;
     addJoule(bonus);
@@ -627,7 +675,8 @@ function renderAbilities() {
 // ---------- Instability / Meltdown ----------
 
 function triggerMeltdown() {
-  const lossJoule = state.joule * 0.25;
+  const lossFactor = hasSkill("b4b2") ? 0.10 : 0.25;
+  const lossJoule = state.joule * lossFactor;
   state.joule -= lossJoule;
 
   let bestId = null, bestCount = -1;
@@ -637,7 +686,8 @@ function triggerMeltdown() {
   });
   let damagedText = "";
   if (bestId && bestCount > 0) {
-    const loss = Math.ceil(bestCount * 0.1);
+    const damageFactor = hasSkill("b3b") ? 0.05 : 0.1;
+    const loss = Math.ceil(bestCount * damageFactor);
     state.generators[bestId] = Math.max(0, bestCount - loss);
     damagedText = ` ${generatorInfo(bestId).name} verliert ${loss} Stufen.`;
   }
@@ -807,11 +857,11 @@ function gameLoop() {
 
   let produced = joulePerSecond() * dt;
 
-  if (hasSkill("bc") && hasSkill("c1")) {
-    const passiveCritChance = getClickCritChance() / 2;
-    if (Math.random() < passiveCritChance * dt) {
-      produced *= 5;
-    }
+  let passiveCritChance = 0;
+  if (hasSkill("bc") && hasSkill("c1")) passiveCritChance += getClickCritChance() / 2;
+  passiveCritChance += passiveBaseCritChance();
+  if (passiveCritChance > 0 && Math.random() < passiveCritChance * dt) {
+    produced *= 5;
   }
   addJoule(produced);
 
@@ -831,6 +881,12 @@ function gameLoop() {
   if (now < state.overloadActiveUntil) addInstability(3 * dt);
 
   if (state.instability >= 100) triggerMeltdown();
+
+  if (state.devUnlimited) {
+    state.joule = DEV_JOULE;
+    state.fp = DEV_FP;
+    state.entropy = DEV_ENTROPY;
+  }
 
   maybeSpawnSpark(dt);
 
@@ -854,24 +910,86 @@ function tickWrapper() {
 // ---------- Offline progress ----------
 
 function maxOfflineMs() {
-  return hasSkill("island4") ? BASE_OFFLINE_MS * 2 : BASE_OFFLINE_MS;
+  let base = BASE_OFFLINE_MS + (hasSkill("d3b") ? 6 * 60 * 60 * 1000 : 0);
+  return hasSkill("island4") ? base * 2 : base;
 }
 
 function applyOfflineProgress() {
   const elapsedMs = Date.now() - (state.lastSeen || Date.now());
   if (elapsedMs < 5000) return;
   const hint = document.getElementById("offline-hint");
-  if (!hasSkill("b3")) {
+  if (!hasSkill("b3a")) {
     hint.textContent = "Schalte Schwungrad-Speicher (Pfad Automation) frei, um Offline-Fortschritt zu erhalten.";
     return;
   }
   const cappedMs = Math.min(elapsedMs, maxOfflineMs());
   const seconds = cappedMs / 1000;
-  const gained = joulePerSecond() * seconds;
+  const offlineRate = hasSkill("b4a2") ? 1.3 : 1.0;
+  const gained = joulePerSecond() * seconds * offlineRate;
   addJoule(gained);
   const hours = (cappedMs / 3600000).toFixed(1);
   hint.textContent = `Willkommen zurück! Offline für ${hours}h: +${formatNumber(gained)} Joule.`;
   toast(`Offline-Ertrag: +${formatNumber(gained)} Joule`);
+}
+
+// ---------- Developer Tools ----------
+
+function devToggleUnlimited() {
+  state.devUnlimited = !state.devUnlimited;
+  if (state.devUnlimited) {
+    state.joule = DEV_JOULE;
+    state.fp = DEV_FP;
+    state.entropy = DEV_ENTROPY;
+  }
+  save();
+  renderAll();
+  renderDevPanel();
+  toast(state.devUnlimited ? "Dev: Unbegrenzte Ressourcen aktiviert." : "Dev: Unbegrenzte Ressourcen deaktiviert.");
+}
+
+function devAddCurrency(type, amount) {
+  if (type === "joule") addJoule(amount);
+  if (type === "fp") { state.fp += amount; state.totalFpEver += amount; }
+  if (type === "entropy") state.entropy += amount;
+  save();
+  renderTopbar();
+  renderHome();
+  renderPrestige();
+}
+
+function devUnlockAllSkills() {
+  state.hasCollapsedOnce = true;
+  SKILLS.forEach(s => unlockedSet.add(s.id));
+  save();
+  renderAll();
+  toast("Dev: Alle Skills freigeschaltet.");
+}
+
+function devLockAllSkills() {
+  unlockedSet = new Set();
+  save();
+  renderAll();
+  toast("Dev: Alle Skills zurückgesetzt.");
+}
+
+function devForceMeltdown() {
+  triggerMeltdown();
+  renderAll();
+}
+
+function devResetCooldowns() {
+  ABILITIES.forEach(ab => { state.abilityCooldowns[ab.id] = 0; });
+  state.overloadActiveUntil = 0;
+  save();
+  renderAbilities();
+  toast("Dev: Alle Abklingzeiten zurückgesetzt.");
+}
+
+function renderDevPanel() {
+  const btn = document.getElementById("dev-unlimited-toggle");
+  if (!btn) return;
+  btn.textContent = state.devUnlimited ? "Unbegrenzte Ressourcen: EIN" : "Unbegrenzte Ressourcen: AUS";
+  btn.classList.toggle("on", state.devUnlimited);
 }
 
 // ---------- Settings ----------
@@ -935,10 +1053,20 @@ function init() {
   document.getElementById("btn-import").addEventListener("click", importSave);
   document.getElementById("btn-reset").addEventListener("click", resetSave);
 
+  document.getElementById("dev-unlimited-toggle").addEventListener("click", devToggleUnlimited);
+  document.getElementById("dev-add-joule").addEventListener("click", () => devAddCurrency("joule", 1e6));
+  document.getElementById("dev-add-fp").addEventListener("click", () => devAddCurrency("fp", 1e4));
+  document.getElementById("dev-add-entropy").addEventListener("click", () => devAddCurrency("entropy", 100));
+  document.getElementById("dev-unlock-all").addEventListener("click", devUnlockAllSkills);
+  document.getElementById("dev-lock-all").addEventListener("click", devLockAllSkills);
+  document.getElementById("dev-meltdown").addEventListener("click", devForceMeltdown);
+  document.getElementById("dev-reset-cooldowns").addEventListener("click", devResetCooldowns);
+
   buildSkilltree();
   buildIslandPanel();
   buildAbilities();
   renderAll();
+  renderDevPanel();
   save();
 
   setInterval(tickWrapper, TICK_MS);
