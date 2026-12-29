@@ -2534,10 +2534,10 @@ var qrcode = function() {
 }));
 </script>
 <script>
-// Verbindung ohne Konto: verschlüsselte Nachrichten über zwei öffentliche MQTT-Vermittler.
+// Verbindung ohne Konto: verschlüsselte Nachrichten über drei öffentliche MQTT-Vermittler.
 // Der Schlüssel steht nur im Link hinter dem #, er wird nie an einen Server geschickt.
 (()=>{
-const BROKERS=window.SLK_BROKERS||['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
+const BROKERS=window.SLK_BROKERS||['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
 const enc=new TextEncoder(),dec=new TextDecoder();
 const b64=u=>btoa(String.fromCharCode(...u)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const sha=async t=>new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(t)));
