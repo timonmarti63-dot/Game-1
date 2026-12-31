@@ -1,0 +1,3 @@
+.zu9{position:relative}.zu9::after{content:'PRO';position:absolute;right:6px;top:6px;background:#ffc21e;color:#12081a;font:400 14px/1 "Lilita One",sans-serif;padding:4px 7px;z-index:2}
+.pl9{margin:0;padding-left:20px;font-size:17px;line-height:1.6}.lb9 .ka9{min-height:62px}
+:root{--ot:env(safe-area-inset-top,0px)}#home,#prof,#conn,.wis,#app{padding-top:var(--ot)}

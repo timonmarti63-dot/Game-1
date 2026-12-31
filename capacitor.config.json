@@ -1,0 +1,12 @@
+{
+  "appId": "ch.schluckauf.party",
+  "appName": "Schluckauf",
+  "webDir": "www",
+  "backgroundColor": "#0c0816",
+  "ios": { "contentInset": "never", "scrollEnabled": true },
+  "android": { "allowMixedContent": false },
+  "plugins": {
+    "SplashScreen": { "launchAutoHide": true, "launchShowDuration": 900, "backgroundColor": "#0c0816", "showSpinner": false },
+    "SystemBars": { "style": "DARK" }
+  }
+}

@@ -1,0 +1,12 @@
+# Eigener Vermittlungsserver. Braucht einen kleinen Server mit Docker und eine (Sub-)Domain, die darauf zeigt.
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    restart: unless-stopped
+    volumes: ["./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro"]
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy:/data"]
+volumes: {caddy: {}}

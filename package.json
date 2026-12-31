@@ -1,0 +1,27 @@
+{
+ "name": "schluckauf-app",
+ "version": "1.0.0",
+ "description": "Schluckauf Party für App Store und Google Play",
+ "scripts": {
+  "web": "python3 tools/store.py web www && esbuild src/native.js --bundle --minify --outfile=www/native.js",
+  "sync": "npm run web && cap sync"
+ },
+ "keywords": [],
+ "author": "",
+ "license": "ISC",
+ "dependencies": {
+  "@capacitor/android": "^9.2.1",
+  "@capacitor/cli": "^9.2.1",
+  "@capacitor/core": "^9.2.1",
+  "@capacitor/ios": "^9.2.1",
+  "@capacitor/share": "^9.0.3",
+  "@capacitor/splash-screen": "^9.0.3",
+  "@capgo/native-purchases": "^9.0.2",
+  "@fontsource/figtree": "^6.0.1"
+ },
+ "devDependencies": {
+  "esbuild": "^0.28.2",
+  "node": "^24.24.0"
+ },
+ "private": true
+}
