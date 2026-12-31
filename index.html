@@ -2787,7 +2787,8 @@ var qrcode = function() {
 // Verbindung ohne Konto: verschlüsselte Nachrichten über vier öffentliche MQTT-Vermittler.
 // Der Schlüssel steht nur im Link hinter dem #, er wird nie an einen Server geschickt.
 (()=>{
-const BROKERS=window.SLK_BROKERS||['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt','wss://mqtt.eclipseprojects.io:443/mqtt'];
+const CFG=window.SLK_CFG||{};
+const BROKERS=window.SLK_BROKERS||CFG.brokers||['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt','wss://mqtt.eclipseprojects.io:443/mqtt'];
 const enc=new TextEncoder(),dec=new TextDecoder();
 const b64=u=>btoa(String.fromCharCode(...u)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const sha=async t=>new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(t)));
@@ -2797,7 +2798,8 @@ let sgo='',smsg='';try{sgo=sessionStorage.getItem('slk-go')||'';sessionStorage.r
 // Wer in einer Lobby ist, landet beim nächsten Öffnen wieder darin, bis er geht oder der Host sie auflöst
 const inn=!h&&!sgo&&CO.test(store('slk-in')||'')?store('slk-in'):'',mC=h.match(/^#mitspielen-([2-9A-HJ-NP-Z]{6})$/)||(inn?[0,inn]:null);
 const here=location.origin==='null'?location.href.split('#')[0]:location.origin+location.pathname;
-const SLK=window.SLK={guest:!!(mK||mC),code:'',go:sgo,msg:smsg,last:CO.test(store('slk-last')||'')?store('slk-last'):'',dev:store('slk-dev')||'',friend:'',leader:'',plain:here};
+const web=CFG.web||here;
+const SLK=window.SLK={guest:!!(mK||mC),code:'',go:sgo,msg:smsg,last:CO.test(store('slk-last')||'')?store('slk-last'):'',dev:store('slk-dev')||'',friend:'',leader:'',plain:web};
 if(!/^[\w-]{16}$/.test(SLK.dev)){SLK.dev=b64(crypto.getRandomValues(new Uint8Array(12)));store('slk-dev',SLK.dev)}
 const ok=!!(window.crypto&&crypto.subtle&&window.mqtt);
 let K='';
@@ -2808,8 +2810,8 @@ SLK.quit=(m,zu)=>{store('slk-last',zu?'':K);store('slk-in','');try{sessionStorag
 SLK.open=g=>{store('slk-in','');try{sessionStorage.setItem('slk-go',g||'lobby')}catch(e){}if(location.hash)history.replaceState(null,'',here);location.reload()};
 SLK.enter=c=>{c=String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(!/^[2-9A-HJ-NP-Z]{6}$/.test(c))return false;load(here+'#mitspielen-'+c);return true};
 addEventListener('hashchange',()=>{if(location.hash!==h&&/^#(mitspielen|leiter)-/.test(location.hash))location.reload()});
-const setL=async L=>{store('schluckauf-leiter',L);K=b64(await sha('schluckauf-raum:'+L)).slice(0,22);SLK.leader=here+'#leiter-'+L};
-const code=async()=>{if(!CO.test(K))K=[...(await sha('schluckauf-code:'+K)).slice(0,6)].map(x=>AL[x&31]).join('');SLK.code=K;SLK.friend=here+'#mitspielen-'+K};
+const setL=async L=>{store('schluckauf-leiter',L);K=b64(await sha('schluckauf-raum:'+L)).slice(0,22);SLK.leader=web+'#leiter-'+L};
+const code=async()=>{if(!CO.test(K))K=[...(await sha('schluckauf-code:'+K)).slice(0,6)].map(x=>AL[x&31]).join('');SLK.code=K;SLK.friend=web+'#mitspielen-'+K};
 // Nach dem Auflösen gibt es einen frischen Code, der alte führt ins Leere
 SLK.neu=async()=>{await setL(neuL());await code()};
 const ready=(async()=>{if(!ok)return;
@@ -2819,7 +2821,7 @@ const ready=(async()=>{if(!ok)return;
 async function join(name){
  await ready;
  // Der Code ist kurz, darum absichtlich langsam gerechnet, damit niemand alle durchprobiert
- const bits=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:enc.encode('schluckauf-lobby-1'),iterations:250000},await crypto.subtle.importKey('raw',enc.encode(K),'PBKDF2',false,['deriveBits']),512));
+ const bits=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:enc.encode(CFG.raum||'schluckauf-lobby-1'),iterations:250000},await crypto.subtle.importKey('raw',enc.encode(K),'PBKDF2',false,['deriveBits']),512));
  const key=await crypto.subtle.importKey('raw',bits.slice(0,32),'AES-GCM',false,['encrypt','decrypt']);
  const topic='schluckauf/'+b64(await sha(b64(bits.slice(32))+name)).slice(0,32);
  const id=b64(crypto.getRandomValues(new Uint8Array(9))),others=new Map(),subs=new Set();
@@ -2834,7 +2836,7 @@ async function join(name){
   if(o.bye){if(q){others.delete(o.i);fire()}return}
   if(!o.p||typeof o.p!=='object'){if(o.hi)soon();return}
   const j=JSON.stringify(o.p),neu=!q,ch=neu||q.j!==j;others.set(o.i,{s:o.s,t:Date.now(),j,p:ch?o.p:q.p});if(neu)soon();if(ch)fire()};
- const cl=BROKERS.map(u=>{const x=mqtt.connect(u,{clean:true,keepalive:20,reconnectPeriod:2500,connectTimeout:9000,clientId:'slk_'+b64(crypto.getRandomValues(new Uint8Array(8)))});x.on('message',got);x.on('error',()=>{});return x});
+ const cl=BROKERS.map(u=>{const x=mqtt.connect(u,{...(CFG.login||{}),clean:true,keepalive:20,reconnectPeriod:2500,connectTimeout:9000,clientId:'slk_'+b64(crypto.getRandomValues(new Uint8Array(8)))});x.on('message',got);x.on('error',()=>{});return x});
  const beat=setInterval(()=>{state();const now=Date.now();let c=false;for(const[p,o]of others)if(now-o.t>26000){others.delete(p);c=true}if(c)fire()},7000);
  const wake=()=>{if(document.visibilityState!=='visible'||dead)return;const now=Date.now();others.forEach(o=>o.t=now);cl.forEach(x=>{if(!x.connected)x.reconnect()});send({hi:1});state()};
  const bye=()=>{send({bye:1})};
@@ -2850,11 +2852,11 @@ window.claude={use:async n=>{await ready;return n==='room'?(ok?{join}:null):n===
 
 // Freunde-Link als QR-Code
 SLK.qr=()=>{if(!SLK.friend||!window.qrcode)return'';const q=qrcode(0,'M');q.addData(SLK.friend);q.make();return q.createSvgTag({scalable:true,margin:2})};
-SLK.share=async()=>{try{if(navigator.share){await navigator.share({title:'Schluckauf',text:'Spiel mit bei Schluckauf',url:SLK.friend});return true}}catch(e){return e&&e.name==='AbortError'}return false};
+SLK.share=async()=>{try{if(CFG.teilen)return await CFG.teilen({title:'Schluckauf',text:'Spiel mit bei Schluckauf, Code '+SLK.code,url:SLK.friend});if(navigator.share){await navigator.share({title:'Schluckauf',text:'Spiel mit bei Schluckauf, Code '+SLK.code,url:SLK.friend});return true}}catch(e){return e&&e.name==='AbortError'}return false};
 // Bildschirm während des Spiels anlassen, App offline verfügbar machen
 let wl=null;const lock=async()=>{try{if(!wl||wl.released)wl=await navigator.wakeLock.request('screen')}catch(e){}};
 if('wakeLock'in navigator){addEventListener('click',lock);document.addEventListener('visibilitychange',()=>{if(wl&&document.visibilityState==='visible')lock()})}
-if('serviceWorker'in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+if('serviceWorker'in navigator&&!CFG.raum&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 })();
 </script>
 <script>
@@ -5149,14 +5151,15 @@ const takeSt=ps=>{let ch=false;for(const q of ps){if(q.isMe||q.sameTab)continue;
  if(ch){const l=Object.values(FRD()).sort((a,b)=>b.at-a.at);if(l.length>60)l.slice(60).forEach(x=>delete P.fr[x.id]);try{localStorage.setItem(PK,JSON.stringify(P))}catch(e){}if(lob)lob();if(stE)stE.dr();else if(!$('prof').hidden&&!edit&&!(document.activeElement&&document.activeElement.id==='mkn'))drawProf()}};
 // Eine Person, egal ob von diesem Handy oder von einem anderen
 const seen=id=>{const p=P.pr[id],f=FRD()[id],a=p&&{p,t:tot(p),ev:Object.values(p.ses).sort((a,b)=>b.t-a.t).slice(0,5)},w=t=>t.r+t.g+t.s;let b=null;if(f){const t={c:f.c||{}};[...SK,'n'].forEach((k,i)=>t[k]=f.t[i]||0);b={p:f,t,ev:(f.ev||[]).map(e=>({t:e[0],p:e[1],s:e[2]}))}}return a&&b?id!==P.me&&w(b.t)>=w(a.t)?b:a:a||b};
-const allIds=()=>{const l=[...new Set([P.me,...eve().map(x=>x.id),...Object.keys(P.pr),...Object.keys(FRD())])].filter(i=>i&&seen(i));return l};
-let evG=[];const eve=()=>R.role==='guest'?evG:S.sid?S.players.map(p=>({id:p.pid,n:p.n,k:K(p)})):[];
+// Nur wer in derselben Lobby ist (ohne Lobby: wer an diesem Handy mitspielt), nie Leute aus alten Runden
+let lobG=[];const allIds=()=>[...new Set([P.me,...(R.role==='guest'?lobG:S.players.filter(p=>!p.x).map(p=>p.pid))])].filter(i=>i&&seen(i));
+let evG=[];const eve=()=>R.role==='guest'?evG:S.sid?S.players.filter(p=>!p.x).map(p=>({id:p.pid,n:p.n,k:K(p)})):[];
 const SO=[['s','Schlücke'],['p','Punkte'],['w','Siege']];
 let stE=null;const stOff=()=>{if(stE){stE.el.remove();stE=null}};
 function stats(id){stOff();const el=document.createElement('div');el.className='wis';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','Statistik von allen');document.body.append(el);let one9=id||null,heute=!id&&eve().length>1,so=S.so9||'p';
- const dr=()=>{const y=el.scrollTop;if(one9){const x=seen(one9);if(!x){one9=null;return dr()}el.innerHTML=`<div class="wi" style="display:block"><button class="wx" aria-label="Schliessen">×</button><button class="sb9">Zurück</button><div class="shd">${pic('b'+pfi(x.p))}<div><h2>${esc(x.p.n)}</h2>${SX[x.p.g]?SX[x.p.g][0]+', ':''}${okf(x.p.f)?'Marke Eigenbau':FN[num(x.p.a)%12]}</div></div>${statHtml(x.t,x.ev)}</div>`;el.querySelector('.sb9').onclick=()=>{one9=null;dr();el.scrollTop=0}}
+ const dr=()=>{const y=el.scrollTop;if(one9){const x=allIds().includes(one9)&&seen(one9);if(!x){one9=null;return dr()}el.innerHTML=`<div class="wi" style="display:block"><button class="wx" aria-label="Schliessen">×</button><button class="sb9">Zurück</button><div class="shd">${pic('b'+pfi(x.p))}<div><h2>${esc(x.p.n)}</h2>${SX[x.p.g]?SX[x.p.g][0]+', ':''}${okf(x.p.f)?'Marke Eigenbau':FN[num(x.p.a)%12]}</div></div>${statHtml(x.t,x.ev)}</div>`;el.querySelector('.sb9').onclick=()=>{one9=null;dr();el.scrollTop=0}}
   else{const T=eve(),ids=heute?T.map(x=>x.id):allIds(),v=i=>heute?(T.find(x=>x.id===i)||{k:zero()}).k:seen(i).t,nm=i=>{const x=seen(i),q=T.find(z=>z.id===i);return x?x.p:{n:q?q.n:'?',a:0}},l=[...ids].sort((a,b)=>v(b)[so]-v(a)[so]);
-   el.innerHTML=`<div class="wi" style="display:block"><button class="wx" aria-label="Schliessen">×</button><h2>Statistik von allen</h2>${window.SLK&&R.role==='host'?'<button class="vw9">Leute verwalten</button>':''}${T.length>1?`<div class="s2"><button data-he="1" aria-pressed="${heute}">Heute</button><button data-he="0" aria-pressed="${!heute}">Insgesamt</button></div>`:''}<div class="s2">${SO.map(o=>`<button data-so="${o[0]}" aria-pressed="${so===o[0]}">${o[1]}</button>`).join('')}</div>${l.map((i,n)=>{const p=nm(i),t=v(i);return `<button class="sr" ${seen(i)?`data-st1="${i}"`:'disabled'}><em>${n+1}</em>${pic('h'+pfi(p))}<span><b>${esc(p.n)}${i===P.me?' (du)':''}</b>${t.p} Punkte, ${t.w} ${t.w===1?'Sieg':'Siege'}, ${schl(t.s)}</span><strong>${t[so]}</strong></button>`}).join('')||'<p>Noch keine Statistik. Sie füllt sich beim Spielen.</p>'}<p class="sn">${l.length?'Tippe auf eine Person für alle Details.':''}</p></div>`;
+   el.innerHTML=`<div class="wi" style="display:block"><button class="wx" aria-label="Schliessen">×</button><h2>Statistik ${R.role?'dieser Lobby':'dieser Runde'}</h2>${window.SLK&&R.role==='host'?'<button class="vw9">Leute verwalten</button>':''}${T.length>1?`<div class="s2"><button data-he="1" aria-pressed="${heute}">Heute</button><button data-he="0" aria-pressed="${!heute}">Insgesamt</button></div>`:''}<div class="s2">${SO.map(o=>`<button data-so="${o[0]}" aria-pressed="${so===o[0]}">${o[1]}</button>`).join('')}</div>${l.map((i,n)=>{const p=nm(i),t=v(i);return `<button class="sr" ${seen(i)?`data-st1="${i}"`:'disabled'}><em>${n+1}</em>${pic('h'+pfi(p))}<span><b>${esc(p.n)}${i===P.me?' (du)':''}</b>${t.p} Punkte, ${t.w} ${t.w===1?'Sieg':'Siege'}, ${schl(t.s)}</span><strong>${t[so]}</strong></button>`}).join('')||'<p>Noch keine Statistik. Sie füllt sich beim Spielen.</p>'}<p class="sn">${l.length?'Tippe auf eine Person für alle Details.':''}</p></div>`;
    el.querySelectorAll('[data-he]').forEach(b=>b.onclick=()=>{heute=b.dataset.he==='1';dr()});el.querySelectorAll('[data-so]').forEach(b=>b.onclick=()=>{so=S.so9=b.dataset.so;dr()});el.querySelectorAll('[data-st1]').forEach(b=>b.onclick=()=>{one9=b.dataset.st1;dr();el.scrollTop=0})}
   el.querySelector('.wx').onclick=stOff;if(el.querySelector('.vw9'))el.querySelector('.vw9').onclick=mng9;el.scrollTop=y};stE={el,dr};dr()}
 let pv=null,edit=false,del=false;
@@ -5173,7 +5176,7 @@ function drawProf(){const el=$('pbody'),id=pv||P.me,p=P.pr[id];
   $('dl').onclick=()=>{if(!del){del=true;return drawProf()}delete P.pr[id];if(P.me===id)P.me=null;S.players=S.players.filter(x=>x.pid!==id);pv=null;edit=del=false;saveP();save();drawProf()};
   $('fg').onclick=()=>whoIs(p,x=>{setP(p,x);drawProf()});el.querySelectorAll('[data-co]').forEach(b=>b.onclick=()=>{p.o=+b.dataset.co;saveP();drawProf()})}
  function bind(){el.querySelectorAll('[data-see]').forEach(b=>b.onclick=()=>stats(b.dataset.see));if($('sall'))$('sall').onclick=()=>stats();el.querySelectorAll('[data-pv]').forEach(b=>b.onclick=()=>{pv=b.dataset.pv;edit=del=false;drawProf();scrollTo(0,0)})}
- function others(){const l=allIds().filter(i=>i!==id);return l.length?`<h2>Statistik von allen</h2><button class="lite" id="sall" style="width:100%;margin-bottom:8px">Rangliste ansehen</button>${l.map(i=>{const x=seen(i),t=x.t;return `<div class="row">${avatar(x.p)}<span>${esc(x.p.n)}<br><small style="font-weight:500">${t.r+t.g} Runden, ${t.w} Siege, ${schl(t.s)}</small></span><button data-see="${i}">Ansehen</button>${P.pr[i]?`<button data-pv="${i}" aria-label="${esc(x.p.n)} bearbeiten">Bearbeiten</button>`:''}</div>`}).join('')}`:'<p style="margin-top:16px">Sobald ihr verbunden seid, siehst du hier die Statistik von allen.</p>'}
+ function others(){const l=allIds().filter(i=>i!==id);return l.length?`<h2>Statistik ${R.role?'dieser Lobby':'dieser Runde'}</h2><button class="lite" id="sall" style="width:100%;margin-bottom:8px">Rangliste ansehen</button>${l.map(i=>{const x=seen(i),t=x.t;return `<div class="row">${avatar(x.p)}<span>${esc(x.p.n)}<br><small style="font-weight:500">${t.r+t.g} Runden, ${t.w} Siege, ${schl(t.s)}</small></span><button data-see="${i}">Ansehen</button>${P.pr[i]?`<button data-pv="${i}" aria-label="${esc(x.p.n)} bearbeiten">Bearbeiten</button>`:''}</div>`}).join('')}`:'<p style="margin-top:16px">Hier siehst du die Statistik von allen, die mit dir in der Lobby sind.</p>'}
  bind()}
 // Private Sicherung im eigenen Konto, wo erlaubt
 let cloud=null,cloudT=0,busy=false,again2=false;
@@ -5233,7 +5236,7 @@ async function host(code){const x=await enter(code||Array.from({length:4},()=>'A
    const go=[];for(const q of c.peers){if(q.sameTab)continue;const g=q.presence;if(!g||g.host||!okid(g.id)||typeof g.n!=='string'||refuse.has(q.peer))continue;if(ban9(g)){refuse.set(q.peer,'b');ch=true;continue}if(g.aus){const p=S.players.find(p=>p.pid===g.id);refuse.set(q.peer,'a');if(p&&claim.get(g.id)===q.peer){claim.delete(g.id);untake();p.x=1;if(app.hidden||lob)weg9()}ch=true;continue}if(!claim.has(g.id)){claim.set(g.id,q.peer);ch=true}if(claim.get(g.id)!==q.peer)continue;if(KT&&KT.host)KT.host(g,go);ch=join(g)||ch;if(open&&g.an&&g.an.q===open.q)open.set(g.id,g.an.v);
     if(play&&g.res&&g.res.id===play.id&&play.who.includes(g.id)&&!play.done.has(g.id)){play.done.add(g.id);const pl=play;go.push(()=>pl===play&&pl.got(g.id,g.res.v))}
     if(g.act&&g.act.q===scr&&acted.get(g.id)!==g.act.n){acted.set(g.id,g.act.n);const b=((R.now||{})[g.id]||[]).find(z=>z[0]===g.act.b),q0=scr;if(b)go.push(()=>{if(scr===q0&&$('toast').hidden&&$(b[0])){R.now=null;$(b[0]).click()}})}}
-   go.forEach(f=>f());if(ch){save();push();if(mngE)mngE.dr();sendSt();if(!$('home').hidden)draw();if(lob)lob()}if(!$('conn').hidden)drawConn()},lost));push()}
+   go.forEach(f=>f());if(ch){save();push();if(mngE)mngE.dr();if(stE)stE.dr();sendSt();if(!$('home').hidden)draw();if(lob)lob()}if(!$('conn').hidden)drawConn()},lost));push()}
  if(!$('conn').hidden)drawConn()}
 // Gast als Mitspieler aufnehmen; gleicher Name in der Runde wird mit seinem Profil verknüpft
 function join(g){const w=S.players.find(p=>p.pid===g.id);if(w&&w.x){w.x=0}if(S.players.some(p=>p.pid===g.id)){const q=P.pr[g.id];if(q&&okg(g.g)&&(q.g!==g.g||num(q.a)!==num(g.a))){q.g=g.g;q.a=num(g.a)%12;saveP();return true}return false}if(S.players.length>23)return false;const n=g.n.trim().slice(0,14);if(!n)return false;
@@ -5255,7 +5258,7 @@ async function guest(code){const me=P.pr[P.me];if(!me)return;if(!okg(me.g)){tab(
  x.presence({id:me.id,n:me.n,a:me.a,o:me.o,g:me.g,dv:window.SLK?SLK.dev:''}).catch(()=>{});
  const see=()=>{takeSt(x.peers());const h=x.peers().find(q=>q.presence&&q.presence.host&&!(code==='MAIN'&&q.guest));const my=(x.peers().find(q=>q.isMe)||{}).peer,z=h&&h.presence;if(z&&z.end)return raus9('Der Host hat die Lobby aufgelöst.');const no=z&&Array.isArray(z.no)&&z.no.find(q=>Array.isArray(q)&&q[0]===my);if(no&&no[1]!=='a')return raus9(no[1]==='b'?'Der Host hat dich für diese Lobby gesperrt.':'Der Host hat dich aus der Lobby gekickt. Mit dem Code kannst du wieder rein.');if(z)gesehen=1;guestView(z)};R.off.push(x.onPeers(see,()=>{leave();home();tab('conn')}));see()}
 function guestView(h){if(R.role!=='guest')return;const me=P.pr[P.me];if(!me)return;const j=JSON.stringify(h||0);if(j===gl2)return;gl2=j;
- if(h&&Array.isArray(h.pl)){evG=h.sid?h.pl.slice(0,24).filter(q=>Array.isArray(q)&&okid(q[0])).map(q=>({id:q[0],n:String(q[1]||'').slice(0,14),k:unwave(q.slice(2),{},h.sd)})):[];if(stE)stE.dr()}
+ if(h&&Array.isArray(h.pl)){lobG=h.pl.slice(0,24).filter(q=>Array.isArray(q)&&okid(q[0])).map(q=>q[0]);evG=h.sid?h.pl.slice(0,24).filter(q=>Array.isArray(q)&&okid(q[0])).map(q=>({id:q[0],n:String(q[1]||'').slice(0,14),k:unwave(q.slice(2),{},h.sd)})):[];if(stE)stE.dr()}
  let mine=null;if(h&&okid(h.sid)&&Array.isArray(h.pl)){const a=h.pl.find(q=>Array.isArray(q)&&q[0]===me.id);if(a){const old=me.ses[h.sid],c={...(old&&old.c)};mine=unwave(a.slice(2),c,h.sd);if(MODES[h.md]&&(!old||old.r!==mine.r))c[h.md]=(c[h.md]||0)+Math.max(0,mine.r-(old?old.r:0));mine=unwave(a.slice(2),c,h.sd);if(mine.r+mine.g+mine.s){me.ses[h.sid]=mine;saveP()}}}
  if(KT&&KT.guest&&KT.guest(h,me))return;
  const l=h&&h.live||{},m=h&&TH[h.m]?h.m:'games',pl=h&&h.play&&okid(h.play.id)&&Array.isArray(h.play.who)&&h.play.who.includes(me.id)?h.play:null;
@@ -5313,7 +5316,7 @@ function home(){if(KT&&KT.off)KT.off();S.kl='';liveOff();lob=null;clean();cur=nu
 function draw(){
  $('list').innerHTML=S.players.map((p,i)=>`<div class="pl"><button class="pa" data-k="fig" data-i="${i}" aria-label="Figur von ${esc(p.n)} ändern">${avatar(P.pr[p.pid])}</button><b>${esc(p.n)} ${sxi(P.pr[p.pid])}</b><button data-k="alc" data-i="${i}" aria-pressed="${p.alc}">Alkohol</button><button data-k="spicy" data-i="${i}" aria-pressed="${p.spicy}">Spicy</button><button data-k="x" data-i="${i}" aria-label="${esc(p.n)} entfernen">×</button></div>`).join('');
  $('hint').textContent=S.players.length?'Tippe auf das Bild, um die Figur zu wechseln, oder auf «Alkohol» und «Spicy» zum Ausschalten.':'Noch leer. Ab 2 Leuten geht es los.';
- $('rec').innerHTML=Object.values(P.pr).filter(x=>!S.players.some(p=>p.pid===x.id)).slice(-8).map(x=>`<button data-rp="${x.id}">${avatar(x)}${esc(x.n)}</button>`).join('');
+ $('rec').innerHTML='';
  $('lvl').innerHTML=['Locker: 1','Normal: 1 bis 2','Mutig: 2 bis 3'].map((t,i)=>`<button data-l="${i+1}" aria-pressed="${S.level===i+1}">${t}</button>`).join('');
  $('snd').innerHTML=['An','Aus'].map((t,i)=>`<button data-s="${i}" aria-pressed="${S.sound===!i}">${t}</button>`).join('');
  drawLB();drawMG();$('ownl').innerHTML=S.own.map((t,i)=>`<div><span>${esc(t)}</span><button data-o="${i}" aria-label="Karte löschen">×</button></div>`).join('')}
