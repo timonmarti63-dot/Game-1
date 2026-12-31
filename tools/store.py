@@ -113,6 +113,8 @@ for v in("const klW=","const klP="):
     i=js.index(v)+len(v);e=ende(i);t=[m.start() for m in re.finditer(r'klSp\(`',js[i:e])]
     assert len(t)==3,v
     js=js[:i+t[2]].rstrip().rstrip(',')+'];'+js[e+1:].lstrip(';')
+r("Figur zu wechseln,.","Figur zu wechseln.")
+r("'Flasche dreht, 132 Karten, drei Stufen'","'Flasche dreht, zwei Stufen'")
 # --- Pro und Beitritt im Browser ---
 hier=os.path.dirname(os.path.abspath(__file__))+'/../src/'
 i=js.rindex("function start(m,go){");k2=i+len("function start(m,go){")
@@ -142,7 +144,13 @@ kopf=kopf[:i]+'<style>'+face+open(hier+'pro.css').read()+'</style>'+kopf[i:]
 j=kopf.index('<script>');kopf=kopf[:j]+'<script src="config.js"></script><script src="native.js"></script>'+kopf[j:]
 shutil.copy(hier+'config.js',OUT);shutil.copy(hier+'datenschutz.html',OUT)
 kopf=re.sub(r'<link rel="manifest"[^>]*>','',kopf)
-open(OUT+'/index.html','w').write(kopf+js)
+# Eigener Speicher: die Mitspiel-Seite liegt auf derselben Adresse wie die Webversion
+alles=kopf+js
+for a in("'schluckauf-leiter'","'slk-in'","'slk-last'","'slk-go'","'slk-msg'","'slk-dev'","'kl_eigene'"):
+    assert a in alles,a
+    alles=alles.replace(a,a[:-1]+"-party'")
+alles,n=re.subn(r"\b(KEY|PK)='(schluckauf[^']+)'",r"\1='\2-party'",alles);assert n==2,n
+open(OUT+'/index.html','w').write(alles)
 open('/tmp/store.js','w').write(js[8:js.rindex('</script>')])
 
 # --- Schlusskontrolle: bricht ab, wenn doch etwas durchrutscht ---

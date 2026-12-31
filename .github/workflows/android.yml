@@ -8,16 +8,16 @@ jobs:
   bauen:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with: {node-version: 24}
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with: {distribution: temurin, java-version: 21}
       - run: npm ci
       - run: npm run web && npx cap sync android
       - name: Test-App (APK)
         run: cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with: {name: schluckauf-test-apk, path: android/app/build/outputs/apk/debug/*.apk}
       - name: Store-Paket (AAB), nur mit Schlüssel
         env:
@@ -29,5 +29,5 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
           export KEYSTORE_DATEI="$RUNNER_TEMP/upload.jks"
           cd android && ./gradlew bundleRelease --no-daemon
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with: {name: schluckauf-google-play-aab, path: android/app/build/outputs/bundle/release/*.aab, if-no-files-found: ignore}
