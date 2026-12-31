@@ -2797,29 +2797,29 @@ const b64=u=>btoa(String.fromCharCode(...u)).replace(/\+/g,'-').replace(/\//g,'_
 const sha=async t=>new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(t)));
 const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){}return null};
 const h=location.hash,mL=h.match(/^#leiter-([\w-]{22})$/),mK=h.match(/^#mitspielen-([\w-]{22})$/),CO=/^[2-9A-HJ-NP-Z]{6}$/;
-let sgo='',smsg='';try{sgo=sessionStorage.getItem('slk-go')||'';sessionStorage.removeItem('slk-go');smsg=sessionStorage.getItem('slk-msg')||'';sessionStorage.removeItem('slk-msg')}catch(e){}
+let sgo='',smsg='';try{sgo=sessionStorage.getItem('slk-go-party')||'';sessionStorage.removeItem('slk-go-party');smsg=sessionStorage.getItem('slk-msg-party')||'';sessionStorage.removeItem('slk-msg-party')}catch(e){}
 // Wer in einer Lobby ist, landet beim nächsten Öffnen wieder darin, bis er geht oder der Host sie auflöst
-const inn=!h&&!sgo&&CO.test(store('slk-in')||'')?store('slk-in'):'',mC=h.match(/^#mitspielen-([2-9A-HJ-NP-Z]{6})$/)||(inn?[0,inn]:null);
+const inn=!h&&!sgo&&CO.test(store('slk-in-party')||'')?store('slk-in-party'):'',mC=h.match(/^#mitspielen-([2-9A-HJ-NP-Z]{6})$/)||(inn?[0,inn]:null);
 const here=location.origin==='null'?location.href.split('#')[0]:location.origin+location.pathname;
 const web=CFG.web||here;
-const SLK=window.SLK={guest:!!(mK||mC),code:'',go:sgo,msg:smsg,last:CO.test(store('slk-last')||'')?store('slk-last'):'',dev:store('slk-dev')||'',friend:'',leader:'',plain:web};
-if(!/^[\w-]{16}$/.test(SLK.dev)){SLK.dev=b64(crypto.getRandomValues(new Uint8Array(12)));store('slk-dev',SLK.dev)}
+const SLK=window.SLK={guest:!!(mK||mC),code:'',go:sgo,msg:smsg,last:CO.test(store('slk-last-party')||'')?store('slk-last-party'):'',dev:store('slk-dev-party')||'',friend:'',leader:'',plain:web};
+if(!/^[\w-]{16}$/.test(SLK.dev)){SLK.dev=b64(crypto.getRandomValues(new Uint8Array(12)));store('slk-dev-party',SLK.dev)}
 const ok=!!(window.crypto&&crypto.subtle&&window.mqtt);
 let K='';
 // Kurzer Lobby-Code zum Abtippen; alte lange Links ergeben denselben Raum wie ihr Code
-const AL='23456789ABCDEFGHJKLMNPQRSTUVWXYZ',neuL=()=>{const L=b64(crypto.getRandomValues(new Uint8Array(16)));store('schluckauf-leiter',L);return L};
+const AL='23456789ABCDEFGHJKLMNPQRSTUVWXYZ',neuL=()=>{const L=b64(crypto.getRandomValues(new Uint8Array(16)));store('schluckauf-leiter-party',L);return L};
 const load=u=>{location.href=u;setTimeout(()=>location.reload(),30)};
-SLK.quit=(m,zu)=>{store('slk-last',zu?'':K);store('slk-in','');try{sessionStorage.setItem('slk-msg',m||'')}catch(e){}if(location.hash)history.replaceState(null,'',here);location.reload()};
-SLK.open=g=>{store('slk-in','');try{sessionStorage.setItem('slk-go',g||'lobby')}catch(e){}if(location.hash)history.replaceState(null,'',here);location.reload()};
+SLK.quit=(m,zu)=>{store('slk-last-party',zu?'':K);store('slk-in-party','');try{sessionStorage.setItem('slk-msg-party',m||'')}catch(e){}if(location.hash)history.replaceState(null,'',here);location.reload()};
+SLK.open=g=>{store('slk-in-party','');try{sessionStorage.setItem('slk-go-party',g||'lobby')}catch(e){}if(location.hash)history.replaceState(null,'',here);location.reload()};
 SLK.enter=c=>{c=String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(!/^[2-9A-HJ-NP-Z]{6}$/.test(c))return false;load(here+'#mitspielen-'+c);return true};
 addEventListener('hashchange',()=>{if(location.hash!==h&&/^#(mitspielen|leiter)-/.test(location.hash))location.reload()});
-const setL=async L=>{store('schluckauf-leiter',L);K=b64(await sha('schluckauf-raum:'+L)).slice(0,22);SLK.leader=web+'#leiter-'+L};
+const setL=async L=>{store('schluckauf-leiter-party',L);K=b64(await sha('schluckauf-raum:'+L)).slice(0,22);SLK.leader=web+'#leiter-'+L};
 const code=async()=>{if(!CO.test(K))K=[...(await sha('schluckauf-code:'+K)).slice(0,6)].map(x=>AL[x&31]).join('');SLK.code=K;SLK.friend=web+'#mitspielen-'+K};
 // Nach dem Auflösen gibt es einen frischen Code, der alte führt ins Leere
 SLK.neu=async()=>{await setL(neuL());await code()};
 const ready=(async()=>{if(!ok)return;
- if(mC)K=mC[1];else if(mK)K=mK[1];else{let L=mL?mL[1]:store('schluckauf-leiter');if(!/^[\w-]{22}$/.test(L||''))L=neuL();await setL(L)}
- await code();if(SLK.guest)store('slk-in',K)})();
+ if(mC)K=mC[1];else if(mK)K=mK[1];else{let L=mL?mL[1]:store('schluckauf-leiter-party');if(!/^[\w-]{22}$/.test(L||''))L=neuL();await setL(L)}
+ await code();if(SLK.guest)store('slk-in-party',K)})();
 
 async function join(name){
  await ready;
@@ -2875,7 +2875,7 @@ const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const rnd=n=>Math.floor(Math.random()*n),one=a=>a[rnd(a.length)];
 const mix=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 let S={players:[],level:2,sound:true,own:[],left:{},rules:[],mode:null,count:0};
-const KEY='schluckauf1';
+const KEY='schluckauf1-party';
 const save=()=>{track();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 
 // ---------- Karten: [Art, Titel, Text, Sekunden]  s=allein, d=Duell, g=Runde, r=Regel ----------
@@ -4164,7 +4164,7 @@ function klWPD(g){const s=g.s,l=g.q,p=s.a>=0?l[s.a]:null;g.info=`Karte ${s.n+1}$
  klOn('kok',()=>{s.pt[i]++;K(p).d++;win([p],1);s.say=`${esc(p.n)}: ein Punkt für ${one(['Haltung','Schamlosigkeit','fehlende Würde','reinen Wahnsinn'])}.`;beep(880,.2,'triangle',.16);save();ne()});klOn('kno',()=>{s.kn[i]++;s.say='Gekniffen. '+klDr([p],n);ne()});klOn('ksk',()=>{klWPN(g);g.draw()});klCtl([[p,[['kok','Gemacht'],['kno','Gekniffen'],['ksk','Andere Karte, gratis']]]])}
 const klWPN=g=>{const s=g.s;if(!g.dk[s.k].length||g.dk[s.k].l!==+g.o.l){g.dk[s.k]=mix((s.k?klP:klW)[+g.o.l]);g.dk[s.k].l=+g.o.l}s.c=g.dk[s.k].pop();do s.b=rnd(g.q.length);while(s.b===s.a)};
 // ---------- 5 Wer bin ich? ----------
-const klNo='kl_eigene',klOwn=()=>{try{const a=JSON.parse(localStorage.getItem(klNo)||'[]');return Array.isArray(a)?a.filter(x=>typeof x==='string').slice(0,80):[]}catch(e){return[]}};
+const klNo='kl_eigene-party',klOwn=()=>{try{const a=JSON.parse(localStorage.getItem(klNo)||'[]');return Array.isArray(a)?a.filter(x=>typeof x==='string').slice(0,80):[]}catch(e){return[]}};
 const klIch={key:'werbinich',t:'Wer bin ich?',col:'#ffc21e',img:'i_mask',min:2,need:['Dieses Handy','Eine Stirn'],how:['Handy quer an die Stirn, Bildschirm zu den anderen.','Die anderen erklären, was draufsteht. Das Wort selber ist verboten.','Erraten: Handy nach unten kippen. Weiter: nach oben kippen.','Ohne Kippen gehts auch: Hälfte «Erraten» oder «Weiter» antippen.'],
  opts:[['k','Kiste',[['Alles','Alles'],...Object.keys(klWB).map(k=>[k,k]),['Eigene','Eigene']],'Alles'],['z','Zeit',[[45,'45 s'],[60,'60 s'],[90,'90 s']],60]],
  more(g){const o=klOwn();return g.o.k==='Eigene'||g.o.k==='Alles'?`<div class="kl-opt"><b>Eigene Begriffe (${o.length})</b><form id="kei" class="kl-in"><input id="kein" maxlength="30" placeholder="Insider, Nachbarn, Haustiere" aria-label="Eigener Begriff" autocomplete="off"><button>Dazu</button></form>${o.length?`<div class="kl-tags">${o.map((x,i)=>`<button data-kd="${i}" aria-label="${esc(x)} löschen">${esc(x)} ×</button>`).join('')}</div>`:''}</div>`:''},
@@ -4328,7 +4328,7 @@ function klSsD(g){const s=g.s,T=s.T,X=T[s.r],a=X[s.m*2],b=X[s.m*2+1],A=g.ps[a],B
  if(on){const act=app.querySelector('.kl>.act');[0,1].forEach(q=>{if(s.h[q]<0)[0,1,2].forEach(k=>{act.insertAdjacentHTML('beforeend',`<button hidden id="ks${q}${k}"></button>`);klOn(`ks${q}${k}`,()=>{s.h[q]=k;beep(500,.06);if(s.h[0]>=0&&s.h[1]>=0)s.ph='zeig';g.draw()})})});klCtl([A,B].map((x,q)=>[x,klSN.map((t,k)=>[`ks${q}${k}`,t])]).filter((_,q)=>s.h[q]<0))}
  else klCtl([[A,[['kq0','Ich hab den Punkt']]],[B,[['kq1','Ich hab den Punkt']]]])}
 // ---------- Liste ----------
-const KLASS=[[klWP,'Flasche dreht, 132 Karten, drei Stufen'],[klIch,'Handy an die Stirn, 175 Begriffe'],[klKat,'Thema, Uhr, Panik'],[klEher,'Alle zeigen gleichzeitig'],[klTabu,'Verbotene Wörter und Scharade in Teams'],[klWuerf,'Regelwürfel oder Meiern'],[klSchn,'Deckel flippen, Münzen schnippen'],[klKomm,'Nur gehorchen, wenn es Kommando heisst'],[klRegel,'Hausregeln erfinden und verpfeifen'],[kl21,'Zählen, bis es wehtut'],[klSchere,'Schere, Stein, Papier mit Turnierbaum']].map(([sp,u])=>[sp.key,sp.t,u,sp.img,sp.min,(ps,done)=>klStart(sp,ps,done)]);
+const KLASS=[[klWP,'Flasche dreht, zwei Stufen'],[klIch,'Handy an die Stirn, 175 Begriffe'],[klKat,'Thema, Uhr, Panik'],[klEher,'Alle zeigen gleichzeitig'],[klTabu,'Verbotene Wörter und Scharade in Teams'],[klWuerf,'Regelwürfel oder Meiern'],[klSchn,'Deckel flippen, Münzen schnippen'],[klKomm,'Nur gehorchen, wenn es Kommando heisst'],[klRegel,'Hausregeln erfinden und verpfeifen'],[kl21,'Zählen, bis es wehtut'],[klSchere,'Schere, Stein, Papier mit Turnierbaum']].map(([sp,u])=>[sp.key,sp.t,u,sp.img,sp.min,(ps,done)=>klStart(sp,ps,done)]);
 
 // ---------- Karten und Würfel: jeder live am eigenen Handy ----------
 // Karte c: Farbe floor(c%52/13) (0 Pik, 1 Herz, 2 Ecke, 3 Kreuz), Wert c%13 (0 = 2 ... 12 = Ass), ab 52 zweites Deck
@@ -4961,7 +4961,7 @@ function cup(){const w=S.ts[0]>S.ts[1]?0:1;beep(660,.2,'triangle',.2);later(()=>
 
 // ---------- Profile und Statistik ----------
 // P.pr: Profile auf diesem Gerät. ses[Abend-ID] = Zähler, darum zählt ein Abend nie doppelt
-const PK='schluckauf-profile1';let P={me:null,pr:{}};
+const PK='schluckauf-profile1-party';let P={me:null,pr:{}};
 const zero=()=>({r:0,g:0,w:0,l:0,s:0,p:0,h:0,d:0,x:0,v:0,c:{}});
 const nid=()=>Array.from({length:10},()=>'abcdefghjkmnpqrstuvwxyz23456789'[rnd(31)]).join('');
 const okid=x=>typeof x==='string'&&/^[a-z0-9]{6,20}$/.test(x);
@@ -5194,7 +5194,7 @@ function finish(){if(KT&&KT.off)KT.off();S.kl='';liveOff();play=null;ranked=null
 function home(){if(KT&&KT.off)KT.off();S.kl='';liveOff();lob=null;clean();cur=null;app.hidden=true;tab('home');save()}
 function draw(){
  $('list').innerHTML=S.players.map((p,i)=>`<div class="pl"><button class="pa" data-k="fig" data-i="${i}" aria-label="Figur von ${esc(p.n)} ändern">${avatar(P.pr[p.pid])}</button><b>${esc(p.n)} ${sxi(P.pr[p.pid])}</b><button data-k="x" data-i="${i}" aria-label="${esc(p.n)} entfernen">×</button></div>`).join('');
- $('hint').textContent=S.players.length?'Tippe auf das Bild, um die Figur zu wechseln,.':'Noch leer. Ab 2 Leuten geht es los.';
+ $('hint').textContent=S.players.length?'Tippe auf das Bild, um die Figur zu wechseln.':'Noch leer. Ab 2 Leuten geht es los.';
  $('rec').innerHTML=Object.values(P.pr).filter(x=>!S.players.some(p=>p.pid===x.id)).slice(-8).map(x=>`<button data-rp="${x.id}">${avatar(x)}${esc(x.n)}</button>`).join('');
  $('lvl').innerHTML=['Locker: 1','Normal: 1 bis 2','Mutig: 2 bis 3'].map((t,i)=>`<button data-l="${i+1}" aria-pressed="${S.level===i+1}">${t}</button>`).join('');
  $('snd').innerHTML=['An','Aus'].map((t,i)=>`<button data-s="${i}" aria-pressed="${S.sound===!i}">${t}</button>`).join('');
