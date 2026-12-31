@@ -146,7 +146,7 @@ shutil.copy(hier+'config.js',OUT);shutil.copy(hier+'datenschutz.html',OUT)
 kopf=re.sub(r'<link rel="manifest"[^>]*>','',kopf)
 # Eigener Speicher: die Mitspiel-Seite liegt auf derselben Adresse wie die Webversion
 alles=kopf+js
-for a in("'schluckauf-leiter'","'slk-in'","'slk-last'","'slk-go'","'slk-msg'","'slk-dev'","'kl_eigene'"):
+for a in("'schluckauf-leiter'","'slk-in'","'slk-last'","'slk-go'","'slk-msg'","'slk-dev'","'kl_eigene'","'schluckauf-null'"):
     assert a in alles,a
     alles=alles.replace(a,a[:-1]+"-party'")
 alles,n=re.subn(r"\b(KEY|PK)='(schluckauf[^']+)'",r"\1='\2-party'",alles);assert n==2,n
